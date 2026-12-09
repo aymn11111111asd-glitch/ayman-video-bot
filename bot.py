@@ -159,7 +159,7 @@ def transcribe_audio_segments(audio_path: Path, work: Path, duration: float):
     offset = 0.0
     total = max(1.0, float(duration or 1))
     while offset < total:
-        chunk = min(10.0, total - offset)
+        chunk = min(6.0, total - offset)
         with sr.AudioFile(str(wav_path)) as source:
             audio = recognizer.record(source, offset=offset, duration=chunk)
         try:
@@ -183,9 +183,16 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
             blank = work / f"blank-{i}.png"
             make_image("", blank, background_path)
             entries.append((blank, start - cursor))
-        img = work / f"seg-{i}.png"
-        make_image(text[:500], img, background_path)
-        entries.append((img, max(0.1, end - start)))
+        # الكتابة تطلع مع الصوت: كل كم كلمة تظهر بوقتها تقريباً
+        words = text.split()
+        seg_dur = max(0.1, end - start)
+        if words:
+            group = 3
+            groups = [words[j:j + group] for j in range(0, len(words), group)]
+            for k, g in enumerate(groups):
+                img = work / f"seg-{i}-{k}.png"
+                make_image(" ".join(g)[:500], img, background_path)
+                entries.append((img, seg_dur * len(g) / len(words)))
         cursor = end
     if cursor < duration - 0.05:
         blank = work / "blank-end.png"
