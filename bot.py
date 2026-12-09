@@ -15,9 +15,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from dotenv import load_dotenv
-from PIL import Image, ImageDraw, ImageFont, features
-from telegram import Update
-from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, filters
+from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageEnhance, features
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, CallbackQueryHandler, ContextTypes, filters
 
 load_dotenv()
 TOKEN = os.getenv("TELEGRAM_TOKEN") or os.getenv("TELEGRAM_BOT_TOKEN") or os.getenv("BOT_TOKEN", "")
@@ -70,21 +70,26 @@ def wrap_text(draw, text, font, max_width):
     return lines
 
 
-def make_image(text: str, out_path: Path):
-    img = Image.new("RGB", (WIDTH, HEIGHT), (0, 0, 0))  # خلفية سوداء
+def make_image(text: str, out_path: Path, background_path: Path | None = None):
+    if background_path and background_path.exists():
+        with Image.open(background_path) as bg:
+            img = ImageOps.fit(bg.convert("RGB"), (WIDTH, HEIGHT))
+        img = ImageEnhance.Brightness(img).enhance(0.55)
+    else:
+        img = Image.new("RGB", (WIDTH, HEIGHT), (0, 0, 0))  # خلفية سوداء
     draw = ImageDraw.Draw(img)
     max_width = WIDTH - 70
     max_height = HEIGHT - 200
 
     # تصغير الخط تلقائياً حتى تناسب العبارة الشاشة
     font_size = 48
-    while font_size > 28:
+    while font_size > 18:
         font = ImageFont.truetype(str(FONT_PATH), font_size)
         lines = wrap_text(draw, text, font, max_width)
         line_height = int(font_size * 1.5)
         if len(lines) * line_height <= max_height:
             break
-        font_size -= 8
+        font_size -= 4
     else:
         font = ImageFont.truetype(str(FONT_PATH), font_size)
         lines = wrap_text(draw, text, font, max_width)
@@ -96,28 +101,32 @@ def make_image(text: str, out_path: Path):
         shown = prepare_text(line)
         w = draw.textlength(shown, font=font)
         x = (WIDTH - w) // 2
+        draw.text((x + 2, y + 2), shown, font=font, fill=(0, 0, 0))
         draw.text((x, y), shown, font=font, fill=(255, 255, 255))
         y += line_height
     img.save(out_path, "PNG")
 
 
-def make_video(text: str, work: Path) -> Path:
+def make_video(text: str, work: Path, duration: float = DURATION, background_path: Path | None = None) -> Path:
     image_path = work / "frame.png"
     video_path = work / "video.mp4"
-    make_image(text, image_path)
+    make_image(text, image_path, background_path)
     # التأثير: أول ثانية شاشة سوداء فارغة، ثم تظهر العبارة تدريجياً
     # مع تقريب خفيف، بدون صوت لحظة ظهورها، ثم تختفي بآخر ثانية.
+    duration = max(1.0, float(duration))
+    fade_in_start = min(1.0, duration * 0.1)
+    fade_out_start = max(fade_in_start, duration - min(1.0, duration * 0.15))
     video_filter = (
         "fps=8,"
-        "fade=t=in:st=1:d=1.2,"
-        f"fade=t=out:st={DURATION - 1}:d=1,"
+        f"fade=t=in:st={fade_in_start}:d=1,"
+        f"fade=t=out:st={fade_out_start}:d=1,"
         "format=yuv420p"
     )
     cmd = [
         ffmpeg_exe(), "-y",
         "-loop", "1",
         "-i", str(image_path),
-        "-t", str(DURATION),
+        "-t", str(duration),
         "-vf", video_filter,
         "-r", "8",
         "-c:v", "libx264",
@@ -134,10 +143,113 @@ def make_video(text: str, work: Path) -> Path:
     return video_path
 
 
+def transcribe_audio(audio_path: Path, work: Path, duration: float) -> str:
+    """تحويل الكلام العربي في الملف الصوتي إلى نص."""
+    import speech_recognition as sr
+
+    wav_path = work / "audio.wav"
+    result = subprocess.run(
+        [ffmpeg_exe(), "-y", "-i", str(audio_path), "-ac", "1", "-ar", "16000", str(wav_path)],
+        capture_output=True, text=True, timeout=300,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr[-1000:])
+    recognizer = sr.Recognizer()
+    parts = []
+    offset = 0.0
+    total = max(1.0, float(duration or 1))
+    while offset < total:
+        chunk = min(45.0, total - offset)
+        with sr.AudioFile(str(wav_path)) as source:
+            audio = recognizer.record(source, offset=offset, duration=chunk)
+        try:
+            text = recognizer.recognize_google(audio, language="ar-SA").strip()
+            if text:
+                parts.append(text)
+        except sr.UnknownValueError:
+            pass
+        offset += chunk
+    return " ".join(parts).strip()
+
+
+async def process_audio(message, context, file_id: str, duration: float, background_file_id: str | None = None):
+    await message.reply_text("أحوّل الصوت إلى نص وأصمم الفيديو الآن... ⏳")
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        try:
+            audio_file = await context.bot.get_file(file_id)
+            audio_path = work / "input-audio"
+            await audio_file.download_to_drive(str(audio_path))
+            background_path = None
+            if background_file_id:
+                bg_file = await context.bot.get_file(background_file_id)
+                background_path = work / "background.jpg"
+                await bg_file.download_to_drive(str(background_path))
+            import asyncio
+            text = await asyncio.to_thread(transcribe_audio, audio_path, work, duration)
+            if not text:
+                await message.reply_text("ما قدرت أفهم الكلام في الملف الصوتي. جرّب ملفاً أوضح.")
+                return
+            video = await asyncio.to_thread(make_video, text[:1000], work, duration, background_path)
+            with open(video, "rb") as f:
+                await message.reply_video(f, caption="تم ✅")
+        except Exception as e:
+            logger.error(e)
+            await message.reply_text("صار خطأ بتحويل الصوت إلى فيديو. جرّب ملفاً صوتياً آخر.")
+
+
+async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    message = update.message
+    media = message.audio or message.voice or message.document
+    if not media:
+        return
+    duration = float(getattr(media, "duration", 0) or 0)
+    if duration <= 0:
+        await message.reply_text("ما قدرت أعرف مدة الملف الصوتي.")
+        return
+    if duration > 600:
+        await message.reply_text("الملف الصوتي طويل كثيراً. ابعت ملفاً مدته 10 دقائق أو أقل.")
+        return
+    context.user_data["pending_audio"] = {"file_id": media.file_id, "duration": duration}
+    context.user_data.pop("awaiting_background", None)
+    keyboard = InlineKeyboardMarkup([
+        [InlineKeyboardButton("خلفية سوداء", callback_data="bg_black")],
+        [InlineKeyboardButton("خلفية من عندي", callback_data="bg_custom")],
+    ])
+    await message.reply_text("اختر خلفية الفيديو:", reply_markup=keyboard)
+
+
+async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    pending = context.user_data.get("pending_audio")
+    if not pending:
+        await query.message.reply_text("ابعت الملف الصوتي أولاً.")
+        return
+    if query.data == "bg_black":
+        context.user_data.pop("pending_audio", None)
+        await process_audio(query.message, context, pending["file_id"], pending["duration"])
+    else:
+        context.user_data["awaiting_background"] = True
+        await query.message.reply_text("ابعت صورة الخلفية الآن.")
+
+
+async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    pending = context.user_data.get("pending_audio")
+    if not pending or not context.user_data.get("awaiting_background"):
+        await update.message.reply_text("ابعت الملف الصوتي أولاً، وبعدها اختر خلفية من عندك.")
+        return
+    background_file_id = update.message.photo[-1].file_id
+    context.user_data.pop("pending_audio", None)
+    context.user_data.pop("awaiting_background", None)
+    await process_audio(update.message, context, pending["file_id"], pending["duration"], background_file_id)
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "أهلاً 👋 ابعت لي عبارة، وأنا أصممها لك فيديو.\n"
-        f"الفيديو {DURATION} ثانية، يبدأ فارغاً ثم تأتي العبارة بتأثير وبدون صوت، خلفية سوداء."
+        "أو ابعت ملفاً صوتياً، وأحوّل كلامه إلى نص في فيديو مدته نفس مدة الصوت، "
+        "وبعدها تختار خلفية سوداء أو خلفية من عندك."
     )
 
 
@@ -181,6 +293,9 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", start))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
+    app.add_handler(MessageHandler(filters.AUDIO | filters.VOICE | filters.Document.AUDIO, handle_audio))
+    app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
+    app.add_handler(CallbackQueryHandler(handle_background_choice, pattern="^bg_"))
     print("✅ بوت فيديو العبارات يعمل الآن")
     app.run_polling()
 
