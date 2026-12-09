@@ -160,9 +160,9 @@ def transcribe_whisper(wav_path: Path):
     global _WHISPER
     from faster_whisper import WhisperModel
     if _WHISPER is None:
-        _WHISPER = WhisperModel("base", device="cpu", compute_type="int8",
+        _WHISPER = WhisperModel("small", device="cpu", compute_type="int8",
                                 download_root="/tmp/whisper-models", cpu_threads=2)
-    segs, _info = _WHISPER.transcribe(str(wav_path), language="ar", beam_size=5,
+    segs, _info = _WHISPER.transcribe(str(wav_path), language="ar", beam_size=8, best_of=5, temperature=0,
                                       word_timestamps=True, vad_filter=True,
                                       condition_on_previous_text=False)
     words = []
@@ -173,9 +173,9 @@ def transcribe_whisper(wav_path: Path):
                 words.append((float(w.start), float(w.end), t))
     # مجموعات حتى 4 كلمات بتوقيتها الحقيقي
     out = []
-    for j in range(0, len(words), 4):
-        g = words[j:j + 4]
-        out.append((g[0][0], max(g[-1][1], g[0][0] + 0.3), " ".join(x[2] for x in g)))
+    for j in range(0, len(words), 2):
+        g = words[j:j + 2]
+        out.append((g[0][0] + 0.12, max(g[-1][1] + 0.12, g[0][0] + 0.42), " ".join(x[2] for x in g)))
     return out
 
 
@@ -268,7 +268,7 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
 
 
 async def process_audio(message, context, file_id: str, duration: float, background_file_id: str | None = None, bg_color=(0, 0, 0)):
-    await message.reply_text("أحوّل الصوت إلى نص وأصمم الفيديو الآن... ⏳")
+    await message.reply_text("🎙️ أستمع للكلام بدقة وأصمم الفيديو... ⏳")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         try:
@@ -288,7 +288,7 @@ async def process_audio(message, context, file_id: str, duration: float, backgro
             voice_path = await asyncio.to_thread(isolate_voice, audio_path, work)
             video = await asyncio.to_thread(make_video_with_audio, segments, voice_path, work, duration, background_path, bg_color)
             with open(video, "rb") as f:
-                await message.reply_video(f, caption="تم ✅")
+                await message.reply_video(f, caption="🎬 تم ✅")
         except Exception as e:
             logger.error(e)
             await message.reply_text("صار خطأ بتحويل الصوت إلى فيديو. جرّب ملفاً صوتياً آخر.")
@@ -309,14 +309,14 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["pending_audio"] = {"file_id": media.file_id, "duration": duration}
     context.user_data.pop("awaiting_background", None)
     keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton("خلفية سوداء", callback_data="bg_black"),
-         InlineKeyboardButton("خلفية زرقاء", callback_data="bg_blue")],
-        [InlineKeyboardButton("خلفية حمراء", callback_data="bg_red"),
-         InlineKeyboardButton("خلفية خضراء", callback_data="bg_green")],
-        [InlineKeyboardButton("خلفية بنفسجية", callback_data="bg_purple"),
-         InlineKeyboardButton("خلفية من عندي", callback_data="bg_custom")],
+        [InlineKeyboardButton("🖤 خلفية سوداء", callback_data="bg_black"),
+         InlineKeyboardButton("💙 خلفية زرقاء", callback_data="bg_blue")],
+        [InlineKeyboardButton("❤️ خلفية حمراء", callback_data="bg_red"),
+         InlineKeyboardButton("💚 خلفية خضراء", callback_data="bg_green")],
+        [InlineKeyboardButton("💜 خلفية بنفسجية", callback_data="bg_purple"),
+         InlineKeyboardButton("🖼️ خلفية من عندي", callback_data="bg_custom")],
     ])
-    await message.reply_text("اختر خلفية الفيديو:", reply_markup=keyboard)
+    await message.reply_text("🎨 اختر خلفية الفيديو:", reply_markup=keyboard)
 
 
 async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -349,7 +349,7 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "أهلاً 👋 ابعت لي عبارة، وأنا أصممها لك فيديو.\n"
+        "✨ أهلاً بك في بوت فيديو العبارات 🎬\n📝 ابعت لي عبارة، وأنا أصممها لك فيديو.\n"
         "أو ابعت ملفاً صوتياً أو فيديو، وأحوّل كلامه إلى نص يظهر مع الصوت في فيديو، "
         "وبعدها تختار لون الخلفية أو خلفية من عندك."
     )
@@ -362,12 +362,12 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if len(text) > 500:
         await update.message.reply_text("العبارة طويلة كثيراً. ابعت عبارة أقصر، أقل من 500 حرف.")
         return
-    await update.message.reply_text("أصمم الفيديو الآن... ⏳")
+    await update.message.reply_text("🎬 أصمم الفيديو الآن... ⏳")
     with tempfile.TemporaryDirectory() as tmp:
         try:
             video = make_video(text, Path(tmp))
             with open(video, "rb") as f:
-                await update.message.reply_video(f, caption="تم ✅")
+                await update.message.reply_video(f, caption="🎬 تم ✅")
         except Exception as e:
             logger.error(e)
             await update.message.reply_text("صار خطأ بصنع الفيديو. جرّب عبارة أقصر.")
