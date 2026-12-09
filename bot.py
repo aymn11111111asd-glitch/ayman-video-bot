@@ -143,17 +143,53 @@ def make_video(text: str, work: Path, duration: float = DURATION, background_pat
     return video_path
 
 
+def isolate_voice(audio_path: Path, work: Path) -> Path:
+    """تقليل الموسيقى والضجيج وإبراز الصوت البشري."""
+    out = work / "voice.wav"
+    cmd = [ffmpeg_exe(), "-y", "-i", str(audio_path),
+           "-af", "highpass=f=90,lowpass=f=7800,afftdn=nf=-25,dynaudnorm=f=150:g=15",
+           "-ac", "1", "-ar", "16000", str(out)]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    return out if r.returncode == 0 and out.exists() else audio_path
+
+
+_WHISPER = None
+
+def transcribe_whisper(wav_path: Path):
+    """تفريغ أدق بالعربية مع توقيت كل كلمة."""
+    global _WHISPER
+    from faster_whisper import WhisperModel
+    if _WHISPER is None:
+        _WHISPER = WhisperModel("base", device="cpu", compute_type="int8",
+                                download_root="/tmp/whisper-models", cpu_threads=2)
+    segs, _info = _WHISPER.transcribe(str(wav_path), language="ar", beam_size=5,
+                                      word_timestamps=True, vad_filter=True,
+                                      condition_on_previous_text=False)
+    words = []
+    for seg in segs:
+        for w in (seg.words or []):
+            t = w.word.strip()
+            if t:
+                words.append((float(w.start), float(w.end), t))
+    # مجموعات حتى 4 كلمات بتوقيتها الحقيقي
+    out = []
+    for j in range(0, len(words), 4):
+        g = words[j:j + 4]
+        out.append((g[0][0], max(g[-1][1], g[0][0] + 0.3), " ".join(x[2] for x in g)))
+    return out
+
+
 def transcribe_audio_segments(audio_path: Path, work: Path, duration: float):
     """تحويل الكلام إلى نص مع توقيت كل جزء، لتظهر الكتابة مع الصوت."""
     import speech_recognition as sr
 
-    wav_path = work / "audio.wav"
-    result = subprocess.run(
-        [ffmpeg_exe(), "-y", "-i", str(audio_path), "-ac", "1", "-ar", "16000", str(wav_path)],
-        capture_output=True, text=True, timeout=300,
-    )
-    if result.returncode != 0:
-        raise RuntimeError(result.stderr[-1000:])
+    wav_path = isolate_voice(audio_path, work)
+    try:
+        segs = transcribe_whisper(wav_path)
+        if segs:
+            return segs
+    except Exception as e:
+        logger.warning("whisper failed: %s", e)
     recognizer = sr.Recognizer()
     segments = []
     offset = 0.0
@@ -249,7 +285,8 @@ async def process_audio(message, context, file_id: str, duration: float, backgro
             if not segments:
                 await message.reply_text("ما قدرت أفهم الكلام في الملف الصوتي. جرّب ملفاً أوضح.")
                 return
-            video = await asyncio.to_thread(make_video_with_audio, segments, audio_path, work, duration, background_path, bg_color)
+            voice_path = await asyncio.to_thread(isolate_voice, audio_path, work)
+            video = await asyncio.to_thread(make_video_with_audio, segments, voice_path, work, duration, background_path, bg_color)
             with open(video, "rb") as f:
                 await message.reply_video(f, caption="تم ✅")
         except Exception as e:
