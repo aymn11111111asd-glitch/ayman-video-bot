@@ -1,16 +1,12 @@
 """
 بوت تيليجرام: عبارة -> فيديو
 ابعت عبارة، والبوت يرجع فيديو 20 ثانية،
-يبدأ فارغاً أسود، ثم تأتي العبارة بتأثير متحرك ومؤثر صوتي قصير،
+يبدأ فارغاً أسود، ثم تأتي العبارة بتأثير متحرك بدون صوت،
 خلفية سوداء، كتابة بيضاء بالخط المختار.
 مقاس الفيديو: 1080x1920 (طولي، مناسب للهاتف)
 """
 
 import os
-import math
-import random
-import struct
-import wave
 import logging
 import subprocess
 import tempfile
@@ -105,66 +101,22 @@ def make_image(text: str, out_path: Path):
     img.save(out_path, "PNG")
 
 
-def make_sound_effect(out_path: Path):
-    """مؤثر صوتي واضح: صوت انزلاق (whoosh) ثم رنة عند ظهور العبارة."""
-    rate = 44100
-    samples = []
-    random.seed(7)
-    smoothed = 0.0
-    for i in range(rate * DURATION):
-        t = i / rate
-        value = 0.0
-        # whoosh من 0.7 إلى 2.2 ثانية
-        if 0.7 <= t <= 2.2:
-            progress = (t - 0.7) / 1.5
-            envelope = math.sin(math.pi * progress) ** 2
-            noise = random.uniform(-1, 1)
-            smoothed = smoothed * 0.82 + noise * 0.18
-            value += smoothed * envelope * 2.2
-        # صوت صاعد قوي ثم رنة واضحة عند ظهور العبارة
-        if 0.7 <= t <= 1.6:
-            progress = (t - 0.7) / 0.9
-            freq = 300 + 900 * progress
-            value += math.sin(2 * math.pi * freq * (t - 0.7)) * 0.55 * progress
-        if t >= 1.0:
-            dt = t - 1.0
-            value += (
-                math.sin(2 * math.pi * 523 * dt) * 0.65
-                + math.sin(2 * math.pi * 784 * dt) * 0.45
-                + math.sin(2 * math.pi * 1046 * dt) * 0.35
-            ) * math.exp(-1.1 * dt)
-        samples.append(max(-1.0, min(1.0, value)))
-    peak = max(abs(s) for s in samples) or 1
-    scale = 0.95 / peak
-    with wave.open(str(out_path), "wb") as wav:
-        wav.setnchannels(1)
-        wav.setsampwidth(2)
-        wav.setframerate(rate)
-        wav.writeframes(b"".join(
-            struct.pack("<h", int(s * scale * 32767)) for s in samples
-        ))
-
-
 def make_video(text: str, work: Path) -> Path:
     image_path = work / "frame.png"
     video_path = work / "video.mp4"
     make_image(text, image_path)
     # التأثير: أول ثانية شاشة سوداء فارغة، ثم تظهر العبارة تدريجياً
-    # مع تقريب خفيف، ومؤثر صوتي قصير لحظة ظهورها، ثم تختفي بآخر ثانية.
+    # مع تقريب خفيف، بدون صوت لحظة ظهورها، ثم تختفي بآخر ثانية.
     video_filter = (
         "fps=8,"
         "fade=t=in:st=1:d=1.2,"
         f"fade=t=out:st={DURATION - 1}:d=1,"
         "format=yuv420p"
     )
-    # مؤثر صوتي واضح يبدأ قبل ظهور العبارة بقليل
-    audio_path = work / "effect.wav"
-    make_sound_effect(audio_path)
     cmd = [
         ffmpeg_exe(), "-y",
         "-loop", "1",
         "-i", str(image_path),
-        "-i", str(audio_path),
         "-t", str(DURATION),
         "-vf", video_filter,
         "-r", "8",
@@ -172,9 +124,7 @@ def make_video(text: str, work: Path) -> Path:
         "-preset", "ultrafast",
         "-threads", "1",
         "-crf", "23",
-        "-c:a", "aac",
-        "-b:a", "96k",
-        "-shortest",
+        "-an",
         "-movflags", "+faststart",
         str(video_path),
     ]
@@ -187,7 +137,7 @@ def make_video(text: str, work: Path) -> Path:
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "أهلاً 👋 ابعت لي عبارة، وأنا أصممها لك فيديو.\n"
-        f"الفيديو {DURATION} ثانية، يبدأ فارغاً ثم تأتي العبارة بتأثير ومؤثر صوتي، خلفية سوداء."
+        f"الفيديو {DURATION} ثانية، يبدأ فارغاً ثم تأتي العبارة بتأثير وبدون صوت، خلفية سوداء."
     )
 
 
