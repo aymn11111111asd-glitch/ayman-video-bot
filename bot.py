@@ -70,7 +70,7 @@ def wrap_text(draw, text, font, max_width):
     return lines
 
 
-def make_image(text: str, out_path: Path, background_path: Path | None = None):
+def make_image(text: str, out_path: Path, background_path: Path | None = None, color=(255, 255, 255)):
     if background_path and background_path.exists():
         with Image.open(background_path) as bg:
             img = ImageOps.fit(bg.convert("RGB"), (WIDTH, HEIGHT))
@@ -78,11 +78,11 @@ def make_image(text: str, out_path: Path, background_path: Path | None = None):
     else:
         img = Image.new("RGB", (WIDTH, HEIGHT), (0, 0, 0))  # خلفية سوداء
     draw = ImageDraw.Draw(img)
-    max_width = WIDTH - 70
+    max_width = WIDTH - 36
     max_height = HEIGHT - 200
 
     # تصغير الخط تلقائياً حتى تناسب العبارة الشاشة
-    font_size = 48
+    font_size = 76
     while font_size > 18:
         font = ImageFont.truetype(str(FONT_PATH), font_size)
         lines = wrap_text(draw, text, font, max_width)
@@ -102,7 +102,7 @@ def make_image(text: str, out_path: Path, background_path: Path | None = None):
         w = draw.textlength(shown, font=font)
         x = (WIDTH - w) // 2
         draw.text((x + 2, y + 2), shown, font=font, fill=(0, 0, 0))
-        draw.text((x, y), shown, font=font, fill=(255, 255, 255))
+        draw.text((x, y), shown, font=font, fill=color)
         y += line_height
     img.save(out_path, "PNG")
 
@@ -187,11 +187,14 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
         words = text.split()
         seg_dur = max(0.1, end - start)
         if words:
-            group = 3
+            group = 4
             groups = [words[j:j + group] for j in range(0, len(words), group)]
             for k, g in enumerate(groups):
                 img = work / f"seg-{i}-{k}.png"
-                make_image(" ".join(g)[:500], img, background_path)
+                # مثل فيديوهات العبارات: أبيض غالباً، وأحمر أو ذهبي أحياناً
+                n = i * 10 + k
+                color = (220, 30, 30) if n % 4 == 3 else (232, 201, 150) if n % 7 == 6 else (255, 255, 255)
+                make_image(" ".join(g)[:500], img, background_path, color)
                 entries.append((img, seg_dur * len(g) / len(words)))
         cursor = end
     if cursor < duration - 0.05:
