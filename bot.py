@@ -143,8 +143,8 @@ def make_video(text: str, work: Path, duration: float = DURATION, background_pat
     return video_path
 
 
-def transcribe_audio(audio_path: Path, work: Path, duration: float) -> str:
-    """تحويل الكلام العربي في الملف الصوتي إلى نص."""
+def transcribe_audio_segments(audio_path: Path, work: Path, duration: float):
+    """تحويل الكلام إلى نص مع توقيت كل جزء، لتظهر الكتابة مع الصوت."""
     import speech_recognition as sr
 
     wav_path = work / "audio.wav"
@@ -155,21 +155,69 @@ def transcribe_audio(audio_path: Path, work: Path, duration: float) -> str:
     if result.returncode != 0:
         raise RuntimeError(result.stderr[-1000:])
     recognizer = sr.Recognizer()
-    parts = []
+    segments = []
     offset = 0.0
     total = max(1.0, float(duration or 1))
     while offset < total:
-        chunk = min(45.0, total - offset)
+        chunk = min(10.0, total - offset)
         with sr.AudioFile(str(wav_path)) as source:
             audio = recognizer.record(source, offset=offset, duration=chunk)
         try:
             text = recognizer.recognize_google(audio, language="ar-SA").strip()
             if text:
-                parts.append(text)
+                segments.append((offset, offset + chunk, text))
         except sr.UnknownValueError:
             pass
         offset += chunk
-    return " ".join(parts).strip()
+    return segments
+
+
+def make_video_with_audio(segments, audio_path: Path, work: Path, duration: float, background_path: Path | None = None) -> Path:
+    """فيديو بصوت الملف نفسه، وتظهر كتابة كل جزء مع صوته."""
+    duration = max(1.0, float(duration))
+    # صور متتابعة: خلفية فارغة قبل أول كلام، ثم نص كل جزء بوقته
+    entries = []
+    cursor = 0.0
+    for i, (start, end, text) in enumerate(segments):
+        if start > cursor + 0.05:
+            blank = work / f"blank-{i}.png"
+            make_image("", blank, background_path)
+            entries.append((blank, start - cursor))
+        img = work / f"seg-{i}.png"
+        make_image(text[:500], img, background_path)
+        entries.append((img, max(0.1, end - start)))
+        cursor = end
+    if cursor < duration - 0.05:
+        blank = work / "blank-end.png"
+        make_image("", blank, background_path)
+        entries.append((blank, duration - cursor))
+    if not entries:
+        img = work / "seg-0.png"
+        make_image("", img, background_path)
+        entries = [(img, duration)]
+    list_path = work / "concat.txt"
+    with open(list_path, "w", encoding="utf-8") as f:
+        for img, dur in entries:
+            f.write(f"file '{img}'\n")
+            f.write(f"duration {dur:.3f}\n")
+        f.write(f"file '{entries[-1][0]}'\n")
+    video_path = work / "video.mp4"
+    cmd = [
+        ffmpeg_exe(), "-y",
+        "-f", "concat", "-safe", "0", "-i", str(list_path),
+        "-i", str(audio_path),
+        "-t", str(duration),
+        "-vf", "fps=8,format=yuv420p",
+        "-r", "8",
+        "-c:v", "libx264", "-preset", "ultrafast", "-threads", "1", "-crf", "23",
+        "-c:a", "aac", "-b:a", "128k",
+        "-movflags", "+faststart",
+        str(video_path),
+    ]
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr[-1000:])
+    return video_path
 
 
 async def process_audio(message, context, file_id: str, duration: float, background_file_id: str | None = None):
@@ -186,11 +234,11 @@ async def process_audio(message, context, file_id: str, duration: float, backgro
                 background_path = work / "background.jpg"
                 await bg_file.download_to_drive(str(background_path))
             import asyncio
-            text = await asyncio.to_thread(transcribe_audio, audio_path, work, duration)
-            if not text:
+            segments = await asyncio.to_thread(transcribe_audio_segments, audio_path, work, duration)
+            if not segments:
                 await message.reply_text("ما قدرت أفهم الكلام في الملف الصوتي. جرّب ملفاً أوضح.")
                 return
-            video = await asyncio.to_thread(make_video, text[:1000], work, duration, background_path)
+            video = await asyncio.to_thread(make_video_with_audio, segments, audio_path, work, duration, background_path)
             with open(video, "rb") as f:
                 await message.reply_video(f, caption="تم ✅")
         except Exception as e:
