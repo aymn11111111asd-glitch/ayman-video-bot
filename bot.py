@@ -70,19 +70,19 @@ def wrap_text(draw, text, font, max_width):
     return lines
 
 
-def make_image(text: str, out_path: Path, background_path: Path | None = None, color=(255, 255, 255)):
+def make_image(text: str, out_path: Path, background_path: Path | None = None, color=(255, 255, 255), bg_color=(0, 0, 0)):
     if background_path and background_path.exists():
         with Image.open(background_path) as bg:
             img = ImageOps.fit(bg.convert("RGB"), (WIDTH, HEIGHT))
         img = ImageEnhance.Brightness(img).enhance(0.55)
     else:
-        img = Image.new("RGB", (WIDTH, HEIGHT), (0, 0, 0))  # خلفية سوداء
+        img = Image.new("RGB", (WIDTH, HEIGHT), bg_color)
     draw = ImageDraw.Draw(img)
     max_width = WIDTH - 36
     max_height = HEIGHT - 200
 
     # تصغير الخط تلقائياً حتى تناسب العبارة الشاشة
-    font_size = 76
+    font_size = 54
     while font_size > 18:
         font = ImageFont.truetype(str(FONT_PATH), font_size)
         lines = wrap_text(draw, text, font, max_width)
@@ -172,7 +172,7 @@ def transcribe_audio_segments(audio_path: Path, work: Path, duration: float):
     return segments
 
 
-def make_video_with_audio(segments, audio_path: Path, work: Path, duration: float, background_path: Path | None = None) -> Path:
+def make_video_with_audio(segments, audio_path: Path, work: Path, duration: float, background_path: Path | None = None, bg_color=(0, 0, 0)) -> Path:
     """فيديو بصوت الملف نفسه، وتظهر كتابة كل جزء مع صوته."""
     duration = max(1.0, float(duration))
     # صور متتابعة: خلفية فارغة قبل أول كلام، ثم نص كل جزء بوقته
@@ -181,7 +181,7 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
     for i, (start, end, text) in enumerate(segments):
         if start > cursor + 0.05:
             blank = work / f"blank-{i}.png"
-            make_image("", blank, background_path)
+            make_image("", blank, background_path, bg_color=bg_color)
             entries.append((blank, start - cursor))
         # الكتابة تطلع مع الصوت: كل كم كلمة تظهر بوقتها تقريباً
         words = text.split()
@@ -194,12 +194,12 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
                 # مثل فيديوهات العبارات: أبيض غالباً، وأحمر أو ذهبي أحياناً
                 n = i * 10 + k
                 color = (220, 30, 30) if n % 4 == 3 else (232, 201, 150) if n % 7 == 6 else (255, 255, 255)
-                make_image(" ".join(g)[:500], img, background_path, color)
+                make_image(" ".join(g)[:500], img, background_path, color, bg_color)
                 entries.append((img, seg_dur * len(g) / len(words)))
         cursor = end
     if cursor < duration - 0.05:
         blank = work / "blank-end.png"
-        make_image("", blank, background_path)
+        make_image("", blank, background_path, bg_color=bg_color)
         entries.append((blank, duration - cursor))
     if not entries:
         img = work / "seg-0.png"
@@ -216,6 +216,7 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
         ffmpeg_exe(), "-y",
         "-f", "concat", "-safe", "0", "-i", str(list_path),
         "-i", str(audio_path),
+        "-map", "0:v", "-map", "1:a",
         "-t", str(duration),
         "-vf", "fps=8,format=yuv420p",
         "-r", "8",
@@ -230,7 +231,7 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
     return video_path
 
 
-async def process_audio(message, context, file_id: str, duration: float, background_file_id: str | None = None):
+async def process_audio(message, context, file_id: str, duration: float, background_file_id: str | None = None, bg_color=(0, 0, 0)):
     await message.reply_text("أحوّل الصوت إلى نص وأصمم الفيديو الآن... ⏳")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -248,7 +249,7 @@ async def process_audio(message, context, file_id: str, duration: float, backgro
             if not segments:
                 await message.reply_text("ما قدرت أفهم الكلام في الملف الصوتي. جرّب ملفاً أوضح.")
                 return
-            video = await asyncio.to_thread(make_video_with_audio, segments, audio_path, work, duration, background_path)
+            video = await asyncio.to_thread(make_video_with_audio, segments, audio_path, work, duration, background_path, bg_color)
             with open(video, "rb") as f:
                 await message.reply_video(f, caption="تم ✅")
         except Exception as e:
@@ -258,7 +259,7 @@ async def process_audio(message, context, file_id: str, duration: float, backgro
 
 async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.message
-    media = message.audio or message.voice or message.document
+    media = message.audio or message.voice or message.video or message.document
     if not media:
         return
     duration = float(getattr(media, "duration", 0) or 0)
@@ -271,8 +272,12 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["pending_audio"] = {"file_id": media.file_id, "duration": duration}
     context.user_data.pop("awaiting_background", None)
     keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton("خلفية سوداء", callback_data="bg_black")],
-        [InlineKeyboardButton("خلفية من عندي", callback_data="bg_custom")],
+        [InlineKeyboardButton("خلفية سوداء", callback_data="bg_black"),
+         InlineKeyboardButton("خلفية زرقاء", callback_data="bg_blue")],
+        [InlineKeyboardButton("خلفية حمراء", callback_data="bg_red"),
+         InlineKeyboardButton("خلفية خضراء", callback_data="bg_green")],
+        [InlineKeyboardButton("خلفية بنفسجية", callback_data="bg_purple"),
+         InlineKeyboardButton("خلفية من عندي", callback_data="bg_custom")],
     ])
     await message.reply_text("اختر خلفية الفيديو:", reply_markup=keyboard)
 
@@ -284,9 +289,11 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
     if not pending:
         await query.message.reply_text("ابعت الملف الصوتي أولاً.")
         return
-    if query.data == "bg_black":
+    colors = {"bg_black": (0, 0, 0), "bg_blue": (10, 25, 70), "bg_red": (70, 8, 12),
+              "bg_green": (8, 50, 30), "bg_purple": (45, 12, 70)}
+    if query.data in colors:
         context.user_data.pop("pending_audio", None)
-        await process_audio(query.message, context, pending["file_id"], pending["duration"])
+        await process_audio(query.message, context, pending["file_id"], pending["duration"], None, colors[query.data])
     else:
         context.user_data["awaiting_background"] = True
         await query.message.reply_text("ابعت صورة الخلفية الآن.")
@@ -306,8 +313,8 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "أهلاً 👋 ابعت لي عبارة، وأنا أصممها لك فيديو.\n"
-        "أو ابعت ملفاً صوتياً، وأحوّل كلامه إلى نص في فيديو مدته نفس مدة الصوت، "
-        "وبعدها تختار خلفية سوداء أو خلفية من عندك."
+        "أو ابعت ملفاً صوتياً أو فيديو، وأحوّل كلامه إلى نص يظهر مع الصوت في فيديو، "
+        "وبعدها تختار لون الخلفية أو خلفية من عندك."
     )
 
 
@@ -351,7 +358,7 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", start))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
-    app.add_handler(MessageHandler(filters.AUDIO | filters.VOICE | filters.Document.AUDIO, handle_audio))
+    app.add_handler(MessageHandler(filters.AUDIO | filters.VOICE | filters.VIDEO | filters.Document.AUDIO | filters.Document.VIDEO, handle_audio))
     app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
     app.add_handler(CallbackQueryHandler(handle_background_choice, pattern="^bg_"))
     print("✅ بوت فيديو العبارات يعمل الآن")
