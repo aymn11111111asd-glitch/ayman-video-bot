@@ -281,18 +281,40 @@ def transcribe_whisper(wav_path: Path):
     global _WHISPER
     from faster_whisper import WhisperModel
     if _WHISPER is None:
-        _WHISPER = WhisperModel("Systran/faster-whisper-small", device="cpu", compute_type="int8",
-                                download_root="/tmp/whisper-models", cpu_threads=2)
-    segs, _info = _WHISPER.transcribe(str(wav_path), language="ar", beam_size=8, best_of=5, temperature=0,
-                                      word_timestamps=True, vad_filter=False,
-                                      condition_on_previous_text=True, no_speech_threshold=0.4,
-                                      log_prob_threshold=-1.0, compression_ratio_threshold=2.4, initial_prompt='بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ، الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ.')
+        _WHISPER = WhisperModel("Systran/faster-whisper-medium", device="cpu", compute_type="int8",
+                                download_root="/tmp/whisper-models", cpu_threads=4)
+    import wave as _wave
+    import numpy as _np
+    with _wave.open(str(wav_path)) as _wf:
+        _rate = _wf.getframerate()
+        _frames = _wf.readframes(_wf.getnframes())
+    _audio = _np.frombuffer(_frames, dtype=_np.int16).astype(_np.float32) / 32768.0
     words = []
-    for seg in segs:
-        for w in (seg.words or []):
-            t = w.word.strip()
-            if t:
-                words.append((float(w.start), float(w.end), t))
+    _chunk = int(20 * _rate)
+    _step = int(19 * _rate)
+    for _off in range(0, max(1, len(_audio)), _step):
+        _part = _audio[_off:_off + _chunk]
+        if len(_part) < _rate // 2:
+            break
+        segs, _info = _WHISPER.transcribe(_part, language="ar", beam_size=5, best_of=5,
+                                          temperature=[0, 0.2, 0.4],
+                                          word_timestamps=True, vad_filter=False,
+                                          condition_on_previous_text=False, no_speech_threshold=0.4,
+                                          log_prob_threshold=-1.0, compression_ratio_threshold=2.4)
+        _base = _off / _rate
+        for seg in segs:
+            for w in (seg.words or []):
+                t = w.word.strip()
+                if not t:
+                    continue
+                _st, _en = _base + float(w.start), _base + float(w.end)
+                if words and _st < words[-1][1] - 0.05 and t == words[-1][2]:
+                    continue
+                if _off and _st < _base + 0.5:
+                    continue
+                words.append((_st, _en, t))
+        if _off + _chunk >= len(_audio):
+            break
     # مجموعات حتى 4 كلمات بتوقيتها الحقيقي
     out = []
     for j in range(0, len(words), 4):
