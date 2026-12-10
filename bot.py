@@ -738,6 +738,22 @@ def template_list_keyboard():
     return InlineKeyboardMarkup([[InlineKeyboardButton(v[0], callback_data=f'tpl_{k}') for k, v in list(TEMPLATES.items())[:2]],
                                  [InlineKeyboardButton(v[0], callback_data=f'tpl_{k}') for k, v in list(TEMPLATES.items())[2:]]])
 
+def add_phrase_voice(video: Path, text: str, work: Path) -> Path:
+    """قراءة العبارة بصوت عربي داخل الفيديو."""
+    try:
+        from gtts import gTTS
+        mp3 = work / 'phrase_voice.mp3'
+        gTTS(text=text, lang='ar').save(str(mp3))
+        out = work / 'video_voice.mp4'
+        r = subprocess.run([ffmpeg_exe(), '-y', '-i', str(video), '-i', str(mp3),
+                            '-c:v', 'copy', '-c:a', 'aac', '-shortest', str(out)],
+                           capture_output=True, text=True, timeout=300)
+        return out if r.returncode == 0 and out.exists() else video
+    except Exception as e:
+        logger.warning('phrase voice failed: %s', e)
+        return video
+
+
 async def finish_pending(message, context):
     pend = context.user_data.pop('pending', None)
     await message.reply_text('⏳ انتظر شوي، عم أصنع الفيديو وقد يطول قليلاً...')
@@ -770,6 +786,7 @@ async def finish_pending(message, context):
                                    font_name=pend.get('font', 'amiri'), color=color,
                                    bg_color=pend.get('bg_color', (0, 0, 0)),
                                    size=size, signature=signature, label=label, background_video=bg_video_path, bg_anim=pend.get('bg_anim'), pos=pend.get('pos', 'mid'), font_scale=pend.get('font_scale', 1.0), handwriting=True, transition=pend.get('transition', 'none'))
+                video = await asyncio.to_thread(add_phrase_voice, video, pend['text'], Path(tmp))
                 with open(video, 'rb') as f:
                     await message.reply_video(f, caption='🎬 تم ✅')
             except Exception as e:
