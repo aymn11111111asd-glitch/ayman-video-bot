@@ -225,6 +225,21 @@ def make_image(text: str, out_path: Path, background_path: Path | None = None, c
         sf = ImageFont.truetype(str(font_path_for(font_name)), 24)
         sw = measure_line(draw, signature, sf, font_name, 24)
         draw_line(img, draw, signature, int((W - sw) // 2), H - 64, sf, (200, 200, 200), font_name, 24)
+
+    if tuple(color) == (255, 196, 64):
+        # لمعة ذهبية متدرجة على الكتابة
+        rgba = img.convert("RGBA")
+        px = rgba.load()
+        for yy in range(H):
+            t = yy / max(1, H)
+            gr = int(255 - 60 * abs(t - 0.45) * 2)
+            gg = int(230 - 110 * abs(t - 0.45) * 2)
+            gb = int(120 - 100 * abs(t - 0.45) * 2)
+            for xx in range(W):
+                r, g, b, a = px[xx, yy]
+                if r > 200 and 150 < g < 230 and b < 110:
+                    px[xx, yy] = (gr, gg, max(0, gb), a)
+        img = rgba if transparent else rgba.convert("RGB")
     img.save(out_path, "PNG")
 
 
