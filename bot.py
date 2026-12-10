@@ -118,7 +118,7 @@ def _hb_shape(text, font_name, font_size):
     hb.shape(font, buf)
     scale = font_size / face.upem
     glyphs = [(i.codepoint, pos.x_advance * scale, pos.x_offset * scale, pos.y_offset * scale)
-              for i, pos in zip(buf.glyph_infos, buf.glyph_positions)]
+              for i, pos in zip(buf.glyph_infos or [], buf.glyph_positions or [])]
     return glyphs, sum(g[1] for g in glyphs)
 
 def measure_line(draw, text, font, font_name='amiri', font_size=54):
@@ -1026,7 +1026,7 @@ def main():
             daemon=True,
         ).start()
 
-    app = ApplicationBuilder().token(TOKEN).build()
+    app = ApplicationBuilder().token(TOKEN).read_timeout(180).write_timeout(180).connect_timeout(60).pool_timeout(60).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", start))
     app.add_handler(CommandHandler("admin", admin))
