@@ -583,8 +583,9 @@ async def process_audio(message, context, file_id: str, duration: float, backgro
             with open(video, "rb") as f:
                 await message.reply_video(f, caption="🎬 تم ✅")
         except Exception as e:
-            logger.error(e)
-            await message.reply_text("صار خطأ بتحويل الصوت إلى فيديو. جرّب ملفاً صوتياً آخر.")
+            logger.exception('bot error: %s', e)
+            context.user_data["last_error"] = str(e)
+            await message.reply_text("صار خطأ بتحويل الصوت إلى فيديو. جرّب ملفاً صوتياً آخر، أو اضغط إبلاغ عن مشكلة.", reply_markup=report_keyboard())
 
 
 async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -682,8 +683,12 @@ def extra_keyboard(pend):
     rows.append([InlineKeyboardButton('✅ اصنع الفيديو', callback_data='go_finish')])
     return InlineKeyboardMarkup(rows)
 
+def report_keyboard():
+    return InlineKeyboardMarkup([[InlineKeyboardButton('🚨 إبلاغ عن مشكلة', callback_data='report_problem')]])
+
 def template_keyboard():
-    return InlineKeyboardMarkup([[InlineKeyboardButton('📿 آية / حديث / حكمة / دعاء', callback_data='tpl_menu')]])
+    return InlineKeyboardMarkup([[InlineKeyboardButton('📿 آية / حديث / حكمة / دعاء', callback_data='tpl_menu')],
+                                 [InlineKeyboardButton('🚨 إبلاغ عن مشكلة', callback_data='report_problem')]])
 
 def template_list_keyboard():
     return InlineKeyboardMarkup([[InlineKeyboardButton(v[0], callback_data=f'tpl_{k}') for k, v in list(TEMPLATES.items())[:2]],
@@ -724,7 +729,7 @@ async def finish_pending(message, context):
                 with open(video, 'rb') as f:
                     await message.reply_video(f, caption='🎬 تم ✅')
             except Exception as e:
-                logger.error(e)
+                logger.exception('bot error: %s', e)
                 await message.reply_text('صار خطأ بصنع الفيديو. جرّب عبارة أقصر.')
     else:
         await process_audio(message, context, pend['file_id'], pend['duration'],
@@ -856,6 +861,11 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
             except Exception:
                 pass
             await finish_pending(query.message, context)
+    elif data == 'report_problem':
+        err = context.user_data.get('last_error', 'لا يوجد خطأ مسجل')
+        logger.error('PROBLEM REPORT from %s: %s', update.effective_user.id if update.effective_user else '?', err)
+        record_request(update, 'بلاغ مشكلة', err[:200])
+        await query.edit_message_text('🚨 وصل البلاغ، شكراً. سيتم فحص المشكلة وإصلاحها.')
     elif data == 'tpl_menu':
         await query.edit_message_text('📿 اختر:', reply_markup=template_list_keyboard())
     elif data in ('voice_yes', 'voice_skip'):
@@ -1024,7 +1034,7 @@ def main():
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
     app.add_handler(MessageHandler(filters.AUDIO | filters.VOICE | filters.VIDEO | filters.Document.AUDIO | filters.Document.VIDEO, handle_audio))
     app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
-    app.add_handler(CallbackQueryHandler(handle_background_choice, pattern="^(bg_|font_|color_|dur_|size_|pos_|fsize_|eff_|save_yes|sig_toggle|go_finish|tpl_|use_saved|voice_)"))
+    app.add_handler(CallbackQueryHandler(handle_background_choice, pattern="^(bg_|font_|color_|dur_|size_|pos_|fsize_|eff_|save_yes|sig_toggle|go_finish|tpl_|use_saved|voice_|report_problem)"))
     print("✅ بوت فيديو العبارات يعمل الآن")
     app.run_polling()
 
