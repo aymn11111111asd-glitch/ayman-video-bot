@@ -375,7 +375,7 @@ def transcribe_whisper(wav_path: Path):
     global _WHISPER
     from faster_whisper import WhisperModel
     if _WHISPER is None:
-        _WHISPER = WhisperModel("Systran/faster-whisper-small", device="cpu", compute_type="int8",
+        _WHISPER = WhisperModel("Systran/faster-whisper-base", device="cpu", compute_type="int8",
                                 download_root="/tmp/whisper-models", cpu_threads=4)
     import wave as _wave
     import numpy as _np
@@ -1026,7 +1026,7 @@ def main():
             daemon=True,
         ).start()
 
-    app = ApplicationBuilder().token(TOKEN).read_timeout(180).write_timeout(180).connect_timeout(60).pool_timeout(60).build()
+    app = ApplicationBuilder().token(TOKEN).read_timeout(180).write_timeout(180).connect_timeout(60).pool_timeout(60).concurrent_updates(True).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", start))
     app.add_handler(CommandHandler("admin", admin))
