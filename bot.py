@@ -390,7 +390,7 @@ def transcribe_whisper(wav_path: Path):
         _part = _audio[_off:_off + _chunk]
         if len(_part) < _rate // 2:
             break
-        segs, _info = _WHISPER.transcribe(_part, language="ar", beam_size=5, best_of=5,
+        segs, _info = _WHISPER.transcribe(_part, language="ar", beam_size=8, best_of=8, initial_prompt="نص عربي فصيح، آية قرآنية أو حديث نبوي أو حكمة، بتشكيل صحيح.",
                                           temperature=[0, 0.2, 0.4],
                                           word_timestamps=True, vad_filter=False,
                                           condition_on_previous_text=False, no_speech_threshold=0.4,
@@ -426,7 +426,7 @@ def transcribe_audio_segments(audio_path: Path, work: Path, duration: float):
     plain = work / "plain.wav"
     r = subprocess.run([ffmpeg_exe(), "-y", "-i", str(audio_path), "-ac", "1", "-ar", "16000", str(plain)],
                        capture_output=True, text=True, timeout=300)
-    wav_path = plain if r.returncode == 0 and plain.exists() else isolate_voice(audio_path, work)
+    wav_path = isolate_voice(plain if r.returncode == 0 and plain.exists() else audio_path, work)
     try:
         segs = transcribe_whisper(wav_path)
         if segs:
