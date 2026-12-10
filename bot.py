@@ -555,7 +555,6 @@ def bg_list_keyboard():
          InlineKeyboardButton("💚 نور أخضر", callback_data="bg_greenanim")],
         [InlineKeyboardButton("❤️ نور أحمر", callback_data="bg_redanim"),
          InlineKeyboardButton("🌟 نور ذهبي", callback_data="bg_goldanim")],
-        [InlineKeyboardButton("🌈 كل الخلفيات بخلفية واحدة", callback_data="bg_mixanim")],
     ])
 
 def bg_keyboard():
