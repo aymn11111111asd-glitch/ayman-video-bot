@@ -54,7 +54,7 @@ def font_path_for(name):
 
 TEXT_COLORS = {'white': ('🤍 أبيض', (255,255,255)), 'gold': ('✨ ذهبي', (232,201,150)),
                'red': ('❤️ أحمر', (230,60,60)), 'blue': ('💙 أزرق فاتح', (120,190,255)),
-               'green': ('💚 أخضر فاتح', (130,230,160)), 'pink': ('🌸 وردي', (255,160,200))}
+               'green': ('💚 أخضر فاتح', (130,230,160)), 'pink': ('🌸 وردي', (255,160,200)), 'goldshiny': ('🌟 ذهبي لامع', (255,196,64))}
 
 
 def ffmpeg_exe():
@@ -227,7 +227,19 @@ def make_image(text: str, out_path: Path, background_path: Path | None = None, c
     img.save(out_path, "PNG")
 
 
-def make_video(text: str, work: Path, duration: float = DURATION, background_path: Path | None = None, font_name='amiri', color=(255,255,255), bg_color=(0,0,0), size=(540,960), signature='ايمن المعراوي', label=None, background_video=None) -> Path:
+def gen_anim_bg(work, size, duration, kind):
+    W,H=size
+    cols = "c0=0x000000:c1=0x2a2a2a:c2=0x050505:c3=0x3a3a3a" if kind=='smoke' else "c0=0x000510:c1=0x0a2a5a:c2=0x000000:c3=0x144a8a"
+    out=work/"anim_bg.mp4"
+    cmd=[ffmpeg_exe(),"-y","-f","lavfi","-i",f"gradients=s={W}x{H}:{cols}:nb_colors=4:speed=0.02:d={max(1.0,float(duration))}:r=24",
+         "-vf","noise=alls=6:allf=t,vignette","-c:v","libx264","-preset","ultrafast","-crf","28","-pix_fmt","yuv420p","-an",str(out)]
+    r=subprocess.run(cmd,capture_output=True,text=True,timeout=300)
+    return out if r.returncode==0 else None
+
+
+def make_video(text: str, work: Path, duration: float = DURATION, background_path: Path | None = None, font_name='amiri', color=(255,255,255), bg_color=(0,0,0), size=(540,960), signature='ايمن المعراوي', label=None, background_video=None, bg_anim=None) -> Path:
+    if bg_anim and not background_video:
+        background_video = gen_anim_bg(work, size, duration, bg_anim)
     image_path = work / "frame.png"
     video_path = work / "video.mp4"
     make_image(text, image_path, background_path, color=color, bg_color=bg_color, font_name=font_name, size=size, signature=signature, label=label, transparent=bool(background_video))
@@ -370,7 +382,9 @@ def transcribe_audio_segments(audio_path: Path, work: Path, duration: float):
     return segments
 
 
-def make_video_with_audio(segments, audio_path: Path, work: Path, duration: float, background_path: Path | None = None, bg_color=(0, 0, 0), font_name='amiri', text_color=None, size=(540,960), signature='ايمن المعراوي', label=None, background_video=None) -> Path:
+def make_video_with_audio(segments, audio_path: Path, work: Path, duration: float, background_path: Path | None = None, bg_color=(0, 0, 0), font_name='amiri', text_color=None, size=(540,960), signature='ايمن المعراوي', label=None, background_video=None, bg_anim=None) -> Path:
+    if bg_anim and not background_video:
+        background_video = gen_anim_bg(work, size, duration, bg_anim)
     """فيديو بصوت الملف نفسه، وتظهر كتابة كل جزء مع صوته."""
     duration = max(1.0, float(duration))
     # صور متتابعة: خلفية فارغة قبل أول كلام، ثم نص كل جزء بوقته
@@ -441,7 +455,7 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
     return video_path
 
 
-async def process_audio(message, context, file_id: str, duration: float, background_file_id: str | None = None, bg_color=(0, 0, 0), font_name='amiri', text_color=None, size=(540,960), signature='ايمن المعراوي', label=None, background_video_file_id=None):
+async def process_audio(message, context, file_id: str, duration: float, background_file_id: str | None = None, bg_color=(0, 0, 0), font_name='amiri', text_color=None, size=(540,960), signature='ايمن المعراوي', label=None, background_video_file_id=None, bg_anim=None):
     await message.reply_text("🎙️ أستمع للكلام بدقة وأصمم الفيديو... ⏳")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -465,7 +479,7 @@ async def process_audio(message, context, file_id: str, duration: float, backgro
                 bg_video_path = work / "background.mp4"
                 await bgv_file.download_to_drive(str(bg_video_path))
             voice_path = await asyncio.to_thread(isolate_voice, audio_path, work)
-            video = await asyncio.to_thread(make_video_with_audio, segments, voice_path, work, duration, background_path, bg_color, font_name, text_color, size, signature, label, bg_video_path)
+            video = await asyncio.to_thread(make_video_with_audio, segments, voice_path, work, duration, background_path, bg_color, font_name, text_color, size, signature, label, bg_video_path, bg_anim)
             with open(video, "rb") as f:
                 await message.reply_video(f, caption="🎬 تم ✅")
         except Exception as e:
@@ -513,6 +527,8 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("💜 خلفية بنفسجية", callback_data="bg_purple"),
          InlineKeyboardButton("🖼️ خلفية من عندي", callback_data="bg_custom"),
          InlineKeyboardButton("🎥 فيديو من عندي", callback_data="bg_video")],
+        [InlineKeyboardButton("🌫️ دخان متحرك", callback_data="bg_smoke"),
+         InlineKeyboardButton("🌙 نور أزرق متحرك", callback_data="bg_blueanim")],
     ])
     await message.reply_text("🎨 اختر خلفية الفيديو:", reply_markup=keyboard)
 
@@ -526,6 +542,8 @@ def bg_keyboard():
         [InlineKeyboardButton("💜 خلفية بنفسجية", callback_data="bg_purple"),
          InlineKeyboardButton("🖼️ خلفية من عندي", callback_data="bg_custom"),
          InlineKeyboardButton("🎥 فيديو من عندي", callback_data="bg_video")],
+        [InlineKeyboardButton("🌫️ دخان متحرك", callback_data="bg_smoke"),
+         InlineKeyboardButton("🌙 نور أزرق متحرك", callback_data="bg_blueanim")],
     ])
 
 def font_keyboard():
@@ -592,7 +610,7 @@ async def finish_pending(message, context):
                                    duration=pend.get('duration_choice', 20), background_path=bg_path,
                                    font_name=pend.get('font', 'amiri'), color=color,
                                    bg_color=pend.get('bg_color', (0, 0, 0)),
-                                   size=size, signature=signature, label=label, background_video=bg_video_path)
+                                   size=size, signature=signature, label=label, background_video=bg_video_path, bg_anim=pend.get('bg_anim'))
                 with open(video, 'rb') as f:
                     await message.reply_video(f, caption='🎬 تم ✅')
             except Exception as e:
@@ -601,7 +619,7 @@ async def finish_pending(message, context):
     else:
         await process_audio(message, context, pend['file_id'], pend['duration'],
                             pend.get('background_file_id'), pend.get('bg_color', (0, 0, 0)),
-                            pend.get('font', 'amiri'), color, size, signature, label, pend.get('background_video_file_id'))
+                            pend.get('font', 'amiri'), color, size, signature, label, pend.get('background_video_file_id'), pend.get('bg_anim'))
 
 
 async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -624,6 +642,16 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
                 context.user_data.pop('pending_audio', None)
             else:
                 text_pend['bg_color'] = colors[data]
+            await query.edit_message_text('✒️ اختر نوع الخط:', reply_markup=font_keyboard())
+        elif data in ('bg_smoke', 'bg_blueanim'):
+            kind = 'smoke' if data == 'bg_smoke' else 'blue'
+            if pending:
+                context.user_data['pending'] = {'kind': 'audio', 'file_id': pending['file_id'],
+                                                'duration': pending['duration'], 'bg_anim': kind,
+                                                'label': context.user_data.pop('template_label', None)}
+                context.user_data.pop('pending_audio', None)
+            else:
+                text_pend['bg_anim'] = kind
             await query.edit_message_text('✒️ اختر نوع الخط:', reply_markup=font_keyboard())
         elif data == 'bg_video':
             context.user_data['awaiting_background_video'] = True
