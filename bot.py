@@ -461,6 +461,7 @@ async def process_audio(message, context, file_id: str, duration: float, backgro
 
 
 async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    record_user(update)
     message = update.message
     if context.user_data.get('awaiting_background_video'):
         media0 = message.video or message.document
@@ -675,6 +676,7 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
 
 
 async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    record_user(update)
     pending = context.user_data.get("pending_audio")
     text_pend = context.user_data.get('pending')
     if not context.user_data.get("awaiting_background") or (not pending and not (text_pend and text_pend.get('kind') == 'text')):
@@ -692,7 +694,54 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text('✒️ اختر نوع الخط:', reply_markup=font_keyboard())
 
 
+import json as _json
+from datetime import datetime as _dt, timezone as _tz
+USERS_FILE = Path('/data/users.json') if Path('/data').exists() else Path(__file__).parent / 'users.json'
+ADMIN_ID = os.getenv('ADMIN_ID', '').strip()
+
+def _load_users():
+    try:
+        return _json.loads(USERS_FILE.read_text(encoding='utf-8'))
+    except Exception:
+        return {}
+
+def record_user(update):
+    try:
+        u = update.effective_user
+        if not u:
+            return
+        users = _load_users()
+        now = _dt.now(_tz.utc).strftime('%Y-%m-%d %H:%M')
+        rec = users.get(str(u.id), {'first_seen': now, 'count': 0})
+        rec.update({'id': u.id, 'name': u.full_name or '', 'username': u.username or '',
+                    'last_seen': now, 'count': rec.get('count', 0) + 1})
+        users[str(u.id)] = rec
+        USERS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        USERS_FILE.write_text(_json.dumps(users, ensure_ascii=False, indent=2), encoding='utf-8')
+    except Exception as e:
+        logger.warning('record user failed: %s', e)
+
+async def admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    record_user(update)
+    uid = str(update.effective_user.id)
+    if ADMIN_ID and uid != ADMIN_ID:
+        await update.message.reply_text('هذا الأمر للمشرف فقط.')
+        return
+    users = _load_users()
+    if not users:
+        await update.message.reply_text('لا يوجد مستخدمون محفوظون بعد.')
+        return
+    lines = [f"👥 مستخدمو البوت: {len(users)}"]
+    for i, rec in enumerate(sorted(users.values(), key=lambda r: r.get('first_seen', '')), 1):
+        uname = '@' + rec['username'] if rec.get('username') else 'بدون معرف'
+        lines.append(f"{i}. {rec.get('name','')} ({uname})\n   🆔 {rec.get('id')} | مرات الاستعمال: {rec.get('count',0)}\n   أول مرة: {rec.get('first_seen','')} | آخر مرة: {rec.get('last_seen','')}")
+    text = "\n".join(lines)
+    for j in range(0, len(text), 3500):
+        await update.message.reply_text(text[j:j + 3500])
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    record_user(update)
     await update.message.reply_text(
         "✨ أهلاً بك في بوت فيديو العبارات 🎬\n📝 ابعت لي عبارة، وأنا أصممها لك فيديو.\n"
         "أو ابعت ملفاً صوتياً أو فيديو، وأحوّل كلامه إلى نص يظهر مع الصوت في فيديو، "
@@ -702,6 +751,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    record_user(update)
     text = (update.message.text or "").strip()
     if not text:
         return
@@ -733,6 +783,7 @@ def main():
     app = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("help", start))
+    app.add_handler(CommandHandler("admin", admin))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
     app.add_handler(MessageHandler(filters.AUDIO | filters.VOICE | filters.VIDEO | filters.Document.AUDIO | filters.Document.VIDEO, handle_audio))
     app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
