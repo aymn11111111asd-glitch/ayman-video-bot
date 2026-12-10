@@ -268,8 +268,9 @@ def transcribe_whisper(wav_path: Path):
         _WHISPER = WhisperModel("Systran/faster-whisper-small", device="cpu", compute_type="int8",
                                 download_root="/tmp/whisper-models", cpu_threads=2)
     segs, _info = _WHISPER.transcribe(str(wav_path), language="ar", beam_size=8, best_of=5, temperature=0,
-                                      word_timestamps=True, vad_filter=True,
-                                      condition_on_previous_text=False, initial_prompt='بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ، الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ.')
+                                      word_timestamps=True, vad_filter=False,
+                                      condition_on_previous_text=True, no_speech_threshold=0.4,
+                                      log_prob_threshold=-1.0, compression_ratio_threshold=2.4, initial_prompt='بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ، الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ.')
     words = []
     for seg in segs:
         for w in (seg.words or []):
@@ -290,7 +291,10 @@ def transcribe_audio_segments(audio_path: Path, work: Path, duration: float):
     """تحويل الكلام إلى نص مع توقيت كل جزء، لتظهر الكتابة مع الصوت."""
     import speech_recognition as sr
 
-    wav_path = isolate_voice(audio_path, work)
+    plain = work / "plain.wav"
+    r = subprocess.run([ffmpeg_exe(), "-y", "-i", str(audio_path), "-ac", "1", "-ar", "16000", str(plain)],
+                       capture_output=True, text=True, timeout=300)
+    wav_path = plain if r.returncode == 0 and plain.exists() else isolate_voice(audio_path, work)
     try:
         segs = transcribe_whisper(wav_path)
         if segs:
