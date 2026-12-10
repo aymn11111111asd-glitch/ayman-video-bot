@@ -145,18 +145,29 @@ def draw_line(img, draw, text, x, y, font, color, font_name, font_size):
 
 
 def wrap_text(draw, text, font, max_width, font_name='amiri', font_size=54):
-    words = text.split()
-    lines, line = [], ""
-    for word in words:
-        trial = (line + " " + word).strip()
-        if measure_line(draw, trial, font, font_name, font_size) <= max_width or not line:
-            line = trial
-        else:
-            lines.append(line)
-            line = word
-    if line:
-        lines.append(line)
-    return lines
+    lines = []
+    for part in text.split(chr(10)):
+        part = part.strip()
+        if not part:
+            lines.append("")
+            continue
+        words = part.split()
+        cur = ""
+        for wd in words:
+            trial = (cur + " " + wd).strip()
+            if measure_line(draw, trial, font, font_name, font_size) <= max_width or not cur:
+                cur = trial
+            else:
+                lines.append(cur)
+                cur = wd
+        if cur:
+            lines.append(cur)
+    while lines and lines[0] == "":
+        lines.pop(0)
+    while lines and lines[-1] == "":
+        lines.pop()
+    return lines or [""]
+
 
 
 def make_image(text: str, out_path: Path, background_path: Path | None = None, color=(255, 255, 255), bg_color=(0, 0, 0), font_name='amiri', size=(540, 960), signature='ايمن المعراوي', label=None, highlight=-1, transparent=False):
@@ -572,7 +583,7 @@ async def finish_pending(message, context):
                     bg_file = await context.bot.get_file(pend['background_file_id'])
                     bg_path = Path(tmp) / 'background.jpg'
                     await bg_file.download_to_drive(str(bg_path))
-                video = make_video(auto_tashkeel(pend['text']), Path(tmp),
+                video = make_video(pend['text'] if ('الراوي' in pend['text'] or 'المحدث' in pend['text']) else auto_tashkeel(pend['text']), Path(tmp),
                                    duration=pend.get('duration_choice', 20), background_path=bg_path,
                                    font_name=pend.get('font', 'amiri'), color=color,
                                    bg_color=pend.get('bg_color', (0, 0, 0)),
