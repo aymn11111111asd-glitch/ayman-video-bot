@@ -9,3 +9,4 @@ SpeechRecognition>=3.10
 faster-whisper>=1.0
 uharfbuzz>=0.40
 freetype-py>=2.5
+mishkal>=0.4
