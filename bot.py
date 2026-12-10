@@ -540,6 +540,7 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if duration > 240:
         await message.reply_text("الملف طويل. ابعت ملفاً مدته 4 دقائق أو أقل.")
         return
+    context.user_data.pop('awaiting_phrase_audio', None)
     context.user_data["pending_audio"] = {"file_id": media.file_id, "duration": duration}
     context.user_data.pop("awaiting_background", None)
     await message.reply_text("🎨 اختر خلفية الفيديو:", reply_markup=bg_keyboard())
@@ -591,6 +592,9 @@ def extra_keyboard(pend):
     return InlineKeyboardMarkup(rows)
 
 def template_keyboard():
+    return InlineKeyboardMarkup([[InlineKeyboardButton('📿 آية / حديث / حكمة / دعاء', callback_data='tpl_menu')]])
+
+def template_list_keyboard():
     return InlineKeyboardMarkup([[InlineKeyboardButton(v[0], callback_data=f'tpl_{k}') for k, v in list(TEMPLATES.items())[:2]],
                                  [InlineKeyboardButton(v[0], callback_data=f'tpl_{k}') for k, v in list(TEMPLATES.items())[2:]]])
 
@@ -726,6 +730,14 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
             except Exception:
                 pass
             await finish_pending(query.message, context)
+    elif data == 'tpl_menu':
+        await query.edit_message_text('📿 اختر:', reply_markup=template_list_keyboard())
+    elif data in ('voice_yes', 'voice_skip'):
+        if data == 'voice_yes':
+            context.user_data['awaiting_phrase_audio'] = True
+            await query.edit_message_text('🎙️ ابعت ملفاً صوتياً للعبارة الآن.')
+        else:
+            await query.edit_message_text('🎨 اختر خلفية الفيديو:', reply_markup=bg_keyboard())
     elif data.startswith('tpl_'):
         label = TEMPLATES.get(data[4:], (None, None))[1]
         context.user_data['template_label'] = label
@@ -856,7 +868,9 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     record_request(update, 'عبارة', text)
     context.user_data['pending'] = {'kind': 'text', 'text': text, 'label': context.user_data.pop('template_label', None)}
-    await update.message.reply_text('🎨 اختر خلفية الفيديو:', reply_markup=bg_keyboard())
+    await update.message.reply_text('🎙️ ابعت ملفاً صوتياً للعبارة، أو اضغط بدون صوت:',
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton('🎙️ ابعت صوت للعبارة', callback_data='voice_yes'),
+                                            InlineKeyboardButton('⏭️ بدون صوت', callback_data='voice_skip')]]))
 
 
 def main():
@@ -884,7 +898,7 @@ def main():
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
     app.add_handler(MessageHandler(filters.AUDIO | filters.VOICE | filters.VIDEO | filters.Document.AUDIO | filters.Document.VIDEO, handle_audio))
     app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
-    app.add_handler(CallbackQueryHandler(handle_background_choice, pattern="^(bg_|font_|color_|dur_|size_|save_yes|sig_toggle|go_finish|tpl_|use_saved)"))
+    app.add_handler(CallbackQueryHandler(handle_background_choice, pattern="^(bg_|font_|color_|dur_|size_|save_yes|sig_toggle|go_finish|tpl_|use_saved|voice_)"))
     print("✅ بوت فيديو العبارات يعمل الآن")
     app.run_polling()
 
