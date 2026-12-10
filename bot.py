@@ -292,7 +292,7 @@ def transcribe_whisper(wav_path: Path):
     global _WHISPER
     from faster_whisper import WhisperModel
     if _WHISPER is None:
-        _WHISPER = WhisperModel("Systran/faster-whisper-medium", device="cpu", compute_type="int8",
+        _WHISPER = WhisperModel("Systran/faster-whisper-small", device="cpu", compute_type="int8",
                                 download_root="/tmp/whisper-models", cpu_threads=4)
     import wave as _wave
     import numpy as _np
