@@ -514,8 +514,7 @@ def extra_keyboard(pend):
     if pend.get('kind') == 'text':
         rows.append([InlineKeyboardButton(f"⏱️ {d} ثانية", callback_data=f'dur_{d}') for d in (10, 20, 30)])
     rows.append([InlineKeyboardButton(v[0], callback_data=f'size_{k}') for k, v in SIZES.items()])
-    rows.append([InlineKeyboardButton('⭐ احفظ إعداداتي', callback_data='save_yes'),
-                 InlineKeyboardButton('✍️ التوقيع: ' + ('ظاهر' if pend.get('signature', True) else 'مخفي'), callback_data='sig_toggle')])
+    rows.append([InlineKeyboardButton('✍️ التوقيع: ' + ('ظاهر' if pend.get('signature', True) else 'مخفي'), callback_data='sig_toggle')])
     rows.append([InlineKeyboardButton('✅ اصنع الفيديو', callback_data='go_finish')])
     return InlineKeyboardMarkup(rows)
 
@@ -688,12 +687,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("العبارة طويلة كثيراً. ابعت عبارة أقصر، أقل من 500 حرف.")
         return
     context.user_data['pending'] = {'kind': 'text', 'text': text, 'label': context.user_data.pop('template_label', None)}
-    if context.user_data.get('saved'):
-        kb = InlineKeyboardMarkup([[InlineKeyboardButton('⭐ إعداداتي المحفوظة', callback_data='use_saved')]])
-        await update.message.reply_text('🎨 اختر خلفية الفيديو، أو استعمل إعداداتك المحفوظة:', reply_markup=kb)
-        await update.message.reply_text('الخلفيات:', reply_markup=bg_keyboard())
-    else:
-        await update.message.reply_text('🎨 اختر خلفية الفيديو:', reply_markup=bg_keyboard())
+    await update.message.reply_text('🎨 اختر خلفية الفيديو:', reply_markup=bg_keyboard())
 
 
 def main():
