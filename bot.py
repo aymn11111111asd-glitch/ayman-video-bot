@@ -245,7 +245,7 @@ def make_image(text: str, out_path: Path, background_path: Path | None = None, c
 
 def gen_anim_bg(work, size, duration, kind):
     W,H=size
-    palettes = {'smoke': "c0=0x000000:c1=0xffffff:c2=0x1a1a1a:c3=0x8a8a8a",
+    palettes = {'smoke': "c0=0x000000:c1=0x2e2e2e:c2=0x050505:c3=0x1a1a1a",
                 'blue': "c0=0x000818:c1=0x0a2a55:c2=0x000000:c3=0x123a6e",
                 'purple': "c0=0x0a0018:c1=0x2a0a45:c2=0x000000:c3=0x3a1255",
                 'green': "c0=0x000f08:c1=0x0a3520:c2=0x000000:c3=0x12452a",
@@ -550,7 +550,12 @@ def bg_list_keyboard():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("🖼️ خلفية من عندي", callback_data="bg_custom"),
          InlineKeyboardButton("🎥 فيديو من عندي", callback_data="bg_video")],
-        [InlineKeyboardButton("🌫️ دخان أبيض وأسود", callback_data="bg_smoke")],
+        [InlineKeyboardButton("🌫️ دخان متحرك", callback_data="bg_smoke"),
+         InlineKeyboardButton("🌙 نور أزرق", callback_data="bg_blueanim")],
+        [InlineKeyboardButton("💜 نور بنفسجي", callback_data="bg_purpleanim"),
+         InlineKeyboardButton("💚 نور أخضر", callback_data="bg_greenanim")],
+        [InlineKeyboardButton("❤️ نور أحمر", callback_data="bg_redanim"),
+         InlineKeyboardButton("🌟 نور ذهبي", callback_data="bg_goldanim")],
     ])
 
 def bg_keyboard():
