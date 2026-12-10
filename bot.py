@@ -608,6 +608,11 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await message.reply_text('✒️ اختر نوع الخط:', reply_markup=font_keyboard())
             return
     media = message.audio or message.voice or message.video or message.document
+    if context.user_data.get('awaiting_bgvideo_first') and media:
+        context.user_data.pop('awaiting_bgvideo_first', None)
+        context.user_data['saved_bg_video_file_id'] = media.file_id
+        await message.reply_text('🎥 وصل فيديو الخلفية. ابعت ملف الصوت أو العبارة الآن.')
+        return
     record_request(update, 'صوت/فيديو', f"المدة {getattr(media, 'duration', 0) or 0} ثانية")
     if not media:
         return
@@ -616,6 +621,12 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await message.reply_text("الملف طويل. ابعت ملفاً مدته 4 دقائق أو أقل.")
         return
     context.user_data.pop('awaiting_phrase_audio', None)
+    if context.user_data.get('saved_bg_file_id') or context.user_data.get('saved_bg_video_file_id'):
+        context.user_data['pending'] = {'kind': 'audio', 'file_id': media.file_id, 'duration': duration,
+            'background_file_id': context.user_data.pop('saved_bg_file_id', None),
+            'background_video_file_id': context.user_data.pop('saved_bg_video_file_id', None)}
+        await message.reply_text('✒️ اختر نوع الخط:', reply_markup=font_keyboard())
+        return
     context.user_data["pending_audio"] = {"file_id": media.file_id, "duration": duration}
     context.user_data.pop("awaiting_background", None)
     await message.reply_text("🎨 اختر خلفية الفيديو:", reply_markup=bg_keyboard())
@@ -687,7 +698,7 @@ def report_keyboard():
     return InlineKeyboardMarkup([[InlineKeyboardButton('🚨 إبلاغ عن مشكلة', callback_data='report_problem')]])
 
 def template_keyboard():
-    return InlineKeyboardMarkup([[InlineKeyboardButton('📿 آية / حديث / حكمة / دعاء', callback_data='tpl_menu')]])
+    return InlineKeyboardMarkup([[InlineKeyboardButton('📿 عبارات', callback_data='tpl_menu')]])
 
 def template_list_keyboard():
     return InlineKeyboardMarkup([[InlineKeyboardButton(v[0], callback_data=f'tpl_{k}') for k, v in list(TEMPLATES.items())[:2]],
@@ -866,7 +877,18 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
         record_request(update, 'بلاغ مشكلة', err[:200])
         await query.edit_message_text('🚨 وصل البلاغ، شكراً. سيتم فحص المشكلة وإصلاحها.')
     elif data == 'tpl_menu':
-        await query.edit_message_text('📿 اختر:', reply_markup=template_list_keyboard())
+        await query.edit_message_text('📿 عبارات، اختر:', reply_markup=InlineKeyboardMarkup([
+            [InlineKeyboardButton('🎬 تحويل فيديو إلى نص', callback_data='mode_text')],
+            [InlineKeyboardButton('🖼️ خلفية من عندي', callback_data='mode_bg')],
+            [InlineKeyboardButton('🎥 فيديو من عندي', callback_data='mode_bgvideo')]]))
+    elif data == 'mode_text':
+        await query.edit_message_text('🎬 ابعت الفيديو أو ملف الصوت الآن، وأحوّل كلامه إلى نص.')
+    elif data == 'mode_bg':
+        context.user_data['awaiting_background_first'] = True
+        await query.edit_message_text('🖼️ ابعت صورة الخلفية الآن.')
+    elif data == 'mode_bgvideo':
+        context.user_data['awaiting_bgvideo_first'] = True
+        await query.edit_message_text('🎥 ابعت فيديو الخلفية الآن.')
     elif data in ('voice_yes', 'voice_skip'):
         if data == 'voice_yes':
             context.user_data['awaiting_phrase_audio'] = True
@@ -893,6 +915,11 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     record_user(update)
     pending = context.user_data.get("pending_audio")
     text_pend = context.user_data.get('pending')
+    if context.user_data.get('awaiting_background_first'):
+        context.user_data.pop('awaiting_background_first', None)
+        context.user_data['saved_bg_file_id'] = update.message.photo[-1].file_id
+        await update.message.reply_text('🖼️ وصلت الخلفية. ابعت ملف الصوت أو العبارة الآن.')
+        return
     if not context.user_data.get("awaiting_background") or (not pending and not (text_pend and text_pend.get('kind') == 'text')):
         await update.message.reply_text("ابعت عبارة أو ملفاً صوتياً أولاً، وبعدها اختر خلفية من عندك.")
         return
@@ -1002,7 +1029,12 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("العبارة طويلة كثيراً. ابعت عبارة أقصر، أقل من 500 حرف.")
         return
     record_request(update, 'عبارة', text)
-    context.user_data['pending'] = {'kind': 'text', 'text': text, 'label': context.user_data.pop('template_label', None)}
+    context.user_data['pending'] = {'kind': 'text', 'text': text, 'label': context.user_data.pop('template_label', None),
+        'background_file_id': context.user_data.pop('saved_bg_file_id', None),
+        'background_video_file_id': context.user_data.pop('saved_bg_video_file_id', None)}
+    if context.user_data['pending'].get('background_file_id') or context.user_data['pending'].get('background_video_file_id'):
+        await update.message.reply_text('✒️ اختر نوع الخط:', reply_markup=font_keyboard())
+        return
     await update.message.reply_text('🎙️ ابعت ملفاً صوتياً للعبارة، أو اضغط بدون صوت:',
         reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton('🎙️ ابعت صوت للعبارة', callback_data='voice_yes'),
                                             InlineKeyboardButton('⏭️ بدون صوت', callback_data='voice_skip')]]))
@@ -1033,7 +1065,7 @@ def main():
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
     app.add_handler(MessageHandler(filters.AUDIO | filters.VOICE | filters.VIDEO | filters.Document.AUDIO | filters.Document.VIDEO, handle_audio))
     app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
-    app.add_handler(CallbackQueryHandler(handle_background_choice, pattern="^(bg_|font_|color_|dur_|size_|pos_|fsize_|eff_|save_yes|sig_toggle|go_finish|tpl_|use_saved|voice_|report_problem)"))
+    app.add_handler(CallbackQueryHandler(handle_background_choice, pattern="^(bg_|font_|color_|dur_|size_|pos_|fsize_|eff_|save_yes|sig_toggle|go_finish|tpl_|use_saved|voice_|report_problem|mode_)"))
     print("✅ بوت فيديو العبارات يعمل الآن")
     app.run_polling()
 
