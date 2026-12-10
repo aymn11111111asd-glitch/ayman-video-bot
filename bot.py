@@ -58,6 +58,17 @@ TEXT_COLORS = {'white': ('🤍 أبيض', (255,255,255)), 'gold': ('✨ ذهبي
                'green': ('💚 أخضر فاتح', (130,230,160)), 'pink': ('🌸 وردي', (255,160,200))}
 
 
+def probe_duration(path):
+    import re as _re
+    try:
+        r = subprocess.run([ffmpeg_exe(), '-i', str(path)], capture_output=True, text=True, timeout=60)
+        m = _re.search(r'Duration: (\d+):(\d+):([\d.]+)', r.stderr or '')
+        if m:
+            return int(m.group(1))*3600 + int(m.group(2))*60 + float(m.group(3))
+    except Exception:
+        pass
+    return 0.0
+
 def ffmpeg_exe():
     try:
         import imageio_ffmpeg
@@ -483,9 +494,15 @@ async def process_audio(message, context, file_id: str, duration: float, backgro
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         try:
+            import asyncio
             audio_file = await context.bot.get_file(file_id)
             audio_path = work / "input-audio"
             await audio_file.download_to_drive(str(audio_path))
+            if not duration or duration <= 0:
+                duration = await asyncio.to_thread(probe_duration, audio_path) or 60.0
+            if duration > 240:
+                await message.reply_text("الملف طويل. ابعت ملفاً مدته 4 دقائق أو أقل.")
+                return
             background_path = None
             if background_file_id:
                 bg_file = await context.bot.get_file(background_file_id)
@@ -534,9 +551,6 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not media:
         return
     duration = float(getattr(media, "duration", 0) or 0)
-    if duration <= 0:
-        await message.reply_text("ما قدرت أعرف مدة الملف الصوتي.")
-        return
     if duration > 240:
         await message.reply_text("الملف طويل. ابعت ملفاً مدته 4 دقائق أو أقل.")
         return
