@@ -687,8 +687,7 @@ def report_keyboard():
     return InlineKeyboardMarkup([[InlineKeyboardButton('🚨 إبلاغ عن مشكلة', callback_data='report_problem')]])
 
 def template_keyboard():
-    return InlineKeyboardMarkup([[InlineKeyboardButton('📿 آية / حديث / حكمة / دعاء', callback_data='tpl_menu')],
-                                 [InlineKeyboardButton('🚨 إبلاغ عن مشكلة', callback_data='report_problem')]])
+    return InlineKeyboardMarkup([[InlineKeyboardButton('📿 آية / حديث / حكمة / دعاء', callback_data='tpl_menu')]])
 
 def template_list_keyboard():
     return InlineKeyboardMarkup([[InlineKeyboardButton(v[0], callback_data=f'tpl_{k}') for k, v in list(TEMPLATES.items())[:2]],
