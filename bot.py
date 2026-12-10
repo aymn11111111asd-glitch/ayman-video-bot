@@ -229,7 +229,13 @@ def make_image(text: str, out_path: Path, background_path: Path | None = None, c
 
 def gen_anim_bg(work, size, duration, kind):
     W,H=size
-    cols = "c0=0x000000:c1=0x2a2a2a:c2=0x050505:c3=0x3a3a3a" if kind=='smoke' else "c0=0x000510:c1=0x0a2a5a:c2=0x000000:c3=0x144a8a"
+    palettes = {'smoke': "c0=0x000000:c1=0x2a2a2a:c2=0x050505:c3=0x3a3a3a",
+                'blue': "c0=0x000510:c1=0x0a2a5a:c2=0x000000:c3=0x144a8a",
+                'purple': "c0=0x0a0015:c1=0x3a0a5a:c2=0x000000:c3=0x5a1a8a",
+                'green': "c0=0x001005:c1=0x0a4a2a:c2=0x000000:c3=0x1a6a3a",
+                'red': "c0=0x100000:c1=0x5a0a0a:c2=0x000000:c3=0x8a1a1a",
+                'gold': "c0=0x100a00:c1=0x5a3a0a:c2=0x000000:c3=0x8a5a14"}
+    cols = palettes.get(kind, palettes['blue'])
     out=work/"anim_bg.mp4"
     cmd=[ffmpeg_exe(),"-y","-f","lavfi","-i",f"gradients=s={W}x{H}:{cols}:nb_colors=4:speed=0.02:d={max(1.0,float(duration))}:r=24",
          "-vf","noise=alls=6:allf=t,vignette","-c:v","libx264","-preset","ultrafast","-crf","28","-pix_fmt","yuv420p","-an",str(out)]
@@ -529,6 +535,10 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
          InlineKeyboardButton("🎥 فيديو من عندي", callback_data="bg_video")],
         [InlineKeyboardButton("🌫️ دخان متحرك", callback_data="bg_smoke"),
          InlineKeyboardButton("🌙 نور أزرق متحرك", callback_data="bg_blueanim")],
+        [InlineKeyboardButton("💜 نور بنفسجي", callback_data="bg_purpleanim"),
+         InlineKeyboardButton("💚 نور أخضر", callback_data="bg_greenanim")],
+        [InlineKeyboardButton("❤️ نور أحمر", callback_data="bg_redanim"),
+         InlineKeyboardButton("🌟 نور ذهبي", callback_data="bg_goldanim")],
     ])
     await message.reply_text("🎨 اختر خلفية الفيديو:", reply_markup=keyboard)
 
@@ -544,6 +554,10 @@ def bg_keyboard():
          InlineKeyboardButton("🎥 فيديو من عندي", callback_data="bg_video")],
         [InlineKeyboardButton("🌫️ دخان متحرك", callback_data="bg_smoke"),
          InlineKeyboardButton("🌙 نور أزرق متحرك", callback_data="bg_blueanim")],
+        [InlineKeyboardButton("💜 نور بنفسجي", callback_data="bg_purpleanim"),
+         InlineKeyboardButton("💚 نور أخضر", callback_data="bg_greenanim")],
+        [InlineKeyboardButton("❤️ نور أحمر", callback_data="bg_redanim"),
+         InlineKeyboardButton("🌟 نور ذهبي", callback_data="bg_goldanim")],
     ])
 
 def font_keyboard():
@@ -562,7 +576,7 @@ def color_keyboard():
     rows = [[InlineKeyboardButton(v[0], callback_data=f'color_{k}') for k, v in keys[i:i+2]] for i in range(0, len(keys), 2)]
     return InlineKeyboardMarkup(rows)
 
-SIZES = {'vert': ('📱 طولي', (540, 960)), 'square': ('⬜ مربع', (720, 720)), 'wide': ('📺 عريض', (960, 540))}
+SIZES = {'vert': ('🎵 تيك توك', (540, 960)), 'square': ('📸 انستا', (720, 720)), 'wide': ('▶️ يوتيوب', (960, 540)), 'fb': ('👍 فيسبوك', (576, 720))}
 TEMPLATES = {'quran': ('📿 آية', '﴿ آية كريمة ﴾'), 'hadith': ('🌿 حديث', 'قال رسول الله ﷺ'),
              'hikma': ('💡 حكمة', 'حكمة اليوم'), 'dua': ('🤲 دعاء', 'دعاء')}
 
@@ -643,8 +657,8 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
             else:
                 text_pend['bg_color'] = colors[data]
             await query.edit_message_text('✒️ اختر نوع الخط:', reply_markup=font_keyboard())
-        elif data in ('bg_smoke', 'bg_blueanim'):
-            kind = 'smoke' if data == 'bg_smoke' else 'blue'
+        elif data in ('bg_smoke', 'bg_blueanim', 'bg_purpleanim', 'bg_greenanim', 'bg_redanim', 'bg_goldanim'):
+            kind = {'bg_smoke':'smoke','bg_blueanim':'blue','bg_purpleanim':'purple','bg_greenanim':'green','bg_redanim':'red','bg_goldanim':'gold'}[data]
             if pending:
                 context.user_data['pending'] = {'kind': 'audio', 'file_id': pending['file_id'],
                                                 'duration': pending['duration'], 'bg_anim': kind,
