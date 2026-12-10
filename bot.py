@@ -77,12 +77,63 @@ def prepare_text(text: str) -> str:
         return text
 
 
-def wrap_text(draw, text, font, max_width):
+def _hb_shape(text, font_name, font_size):
+    import uharfbuzz as hb
+    data = font_path_for(font_name).read_bytes()
+    face = hb.Face(data)
+    font = hb.Font(face)
+    buf = hb.Buffer()
+    buf.add_str(text)
+    buf.guess_segment_properties()
+    hb.shape(font, buf)
+    scale = font_size / face.upem
+    glyphs = [(i.codepoint, pos.x_advance * scale, pos.x_offset * scale, pos.y_offset * scale)
+              for i, pos in zip(buf.glyph_infos, buf.glyph_positions)]
+    return glyphs, sum(g[1] for g in glyphs)
+
+def measure_line(draw, text, font, font_name='amiri', font_size=54):
+    if features.check("raqm"):
+        return draw.textlength(text, font=font)
+    try:
+        return _hb_shape(text, font_name, font_size)[1]
+    except Exception:
+        return draw.textlength(prepare_text(text), font=font)
+
+def draw_line(img, draw, text, x, y, font, color, font_name, font_size):
+    if features.check("raqm"):
+        draw.text((x + 2, y + 2), text, font=font, fill=(0, 0, 0))
+        draw.text((x, y), text, font=font, fill=color)
+        return
+    try:
+        import freetype
+        glyphs, _w = _hb_shape(text, font_name, font_size)
+        face = freetype.Face(str(font_path_for(font_name)))
+        face.set_char_size(font_size * 64)
+        baseline = y + int(face.size.ascender / 64)
+        pen_x = x
+        for gid, adv, xo, yo in glyphs:
+            face.load_glyph(gid, freetype.FT_LOAD_RENDER)
+            bmp = face.glyph.bitmap
+            if bmp.width and bmp.rows:
+                glyph_img = Image.frombytes('L', (bmp.width, bmp.rows), bytes(bmp.buffer))
+                for dx, dy, col in ((2, 2, (0, 0, 0)), (0, 0, color)):
+                    layer = Image.new('RGB', glyph_img.size, col)
+                    img.paste(layer, (int(pen_x + xo + face.glyph.bitmap_left) + dx,
+                                      int(baseline - yo - face.glyph.bitmap_top) + dy), glyph_img)
+            pen_x += adv
+    except Exception as e:
+        logger.warning('hb draw failed: %s', e)
+        shown = prepare_text(text)
+        draw.text((x + 2, y + 2), shown, font=font, fill=(0, 0, 0))
+        draw.text((x, y), shown, font=font, fill=color)
+
+
+def wrap_text(draw, text, font, max_width, font_name='amiri', font_size=54):
     words = text.split()
     lines, line = [], ""
     for word in words:
         trial = (line + " " + word).strip()
-        if draw.textlength(prepare_text(trial), font=font) <= max_width or not line:
+        if measure_line(draw, trial, font, font_name, font_size) <= max_width or not line:
             line = trial
         else:
             lines.append(line)
@@ -107,36 +158,30 @@ def make_image(text: str, out_path: Path, background_path: Path | None = None, c
     font_size = 54
     while font_size > 18:
         font = ImageFont.truetype(str(font_path_for(font_name)), font_size)
-        lines = wrap_text(draw, text, font, max_width)
+        lines = wrap_text(draw, text, font, max_width, font_name, font_size)
         line_height = int(font_size * 1.5)
         if len(lines) * line_height <= max_height:
             break
         font_size -= 4
     else:
         font = ImageFont.truetype(str(font_path_for(font_name)), font_size)
-        lines = wrap_text(draw, text, font, max_width)
+        lines = wrap_text(draw, text, font, max_width, font_name, font_size)
         line_height = int(font_size * 1.5)
 
-    # لمسة جمالية: إطار رفيع وزخرفة
-    draw.rounded_rectangle([18, 18, WIDTH - 18, HEIGHT - 18], radius=28, outline=(180, 150, 90), width=2)
-    draw.text((WIDTH // 2, 52), '✦', font=ImageFont.truetype(str(font_path_for(font_name)), 26), fill=(180, 150, 90), anchor='mm')
-    draw.text((WIDTH // 2, HEIGHT - 52), '✦', font=ImageFont.truetype(str(font_path_for(font_name)), 26), fill=(180, 150, 90), anchor='mm')
     total_height = len(lines) * line_height
     y = (HEIGHT - total_height) // 2
     for line in lines:
-        shown = prepare_text(line)
-        w = draw.textlength(shown, font=font)
-        x = (WIDTH - w) // 2
-        draw.text((x + 2, y + 2), shown, font=font, fill=(0, 0, 0))
-        draw.text((x, y), shown, font=font, fill=color)
+        w = measure_line(draw, line, font, font_name, font_size)
+        x = int((WIDTH - w) // 2)
+        draw_line(img, draw, line, x, y, font, color, font_name, font_size)
         y += line_height
     img.save(out_path, "PNG")
 
 
-def make_video(text: str, work: Path, duration: float = DURATION, background_path: Path | None = None, font_name='amiri', color=(255,255,255)) -> Path:
+def make_video(text: str, work: Path, duration: float = DURATION, background_path: Path | None = None, font_name='amiri', color=(255,255,255), bg_color=(0,0,0)) -> Path:
     image_path = work / "frame.png"
     video_path = work / "video.mp4"
-    make_image(text, image_path, background_path, color=color, font_name=font_name)
+    make_image(text, image_path, background_path, color=color, bg_color=bg_color, font_name=font_name)
     # التأثير: أول ثانية شاشة سوداء فارغة، ثم تظهر العبارة تدريجياً
     # مع تقريب خفيف، بدون صوت لحظة ظهورها، ثم تختفي بآخر ثانية.
     duration = max(1.0, float(duration))
@@ -345,6 +390,16 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await message.reply_text("🎨 اختر خلفية الفيديو:", reply_markup=keyboard)
 
 
+def bg_keyboard():
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("🖤 خلفية سوداء", callback_data="bg_black"),
+         InlineKeyboardButton("💙 خلفية زرقاء", callback_data="bg_blue")],
+        [InlineKeyboardButton("❤️ خلفية حمراء", callback_data="bg_red"),
+         InlineKeyboardButton("💚 خلفية خضراء", callback_data="bg_green")],
+        [InlineKeyboardButton("💜 خلفية بنفسجية", callback_data="bg_purple"),
+         InlineKeyboardButton("🖼️ خلفية من عندي", callback_data="bg_custom")],
+    ])
+
 def font_keyboard():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton(FONT_NAMES['amiri'], callback_data='font_amiri'),
@@ -369,7 +424,14 @@ async def finish_pending(message, context):
         await message.reply_text('🎬 أصمم الفيديو الآن... ⏳')
         with tempfile.TemporaryDirectory() as tmp:
             try:
-                video = make_video(pend['text'], Path(tmp), font_name=pend.get('font', 'amiri'), color=color)
+                bg_path = None
+                if pend.get('background_file_id'):
+                    bg_file = await context.bot.get_file(pend['background_file_id'])
+                    bg_path = Path(tmp) / 'background.jpg'
+                    await bg_file.download_to_drive(str(bg_path))
+                video = make_video(pend['text'], Path(tmp), background_path=bg_path,
+                                   font_name=pend.get('font', 'amiri'), color=color,
+                                   bg_color=pend.get('bg_color', (0, 0, 0)))
                 with open(video, 'rb') as f:
                     await message.reply_video(f, caption='🎬 تم ✅')
             except Exception as e:
@@ -387,15 +449,19 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
     data = query.data
     if data.startswith('bg_'):
         pending = context.user_data.get('pending_audio')
-        if not pending:
-            await query.message.reply_text('ابعت الملف الصوتي أولاً.')
+        text_pend = context.user_data.get('pending')
+        if not pending and not (text_pend and text_pend.get('kind') == 'text'):
+            await query.message.reply_text('ابعت عبارة أو ملفاً صوتياً أولاً.')
             return
         colors = {'bg_black': (0, 0, 0), 'bg_blue': (10, 25, 70), 'bg_red': (70, 8, 12),
                   'bg_green': (8, 50, 30), 'bg_purple': (45, 12, 70)}
         if data in colors:
-            context.user_data['pending'] = {'kind': 'audio', 'file_id': pending['file_id'],
-                                            'duration': pending['duration'], 'bg_color': colors[data]}
-            context.user_data.pop('pending_audio', None)
+            if pending:
+                context.user_data['pending'] = {'kind': 'audio', 'file_id': pending['file_id'],
+                                                'duration': pending['duration'], 'bg_color': colors[data]}
+                context.user_data.pop('pending_audio', None)
+            else:
+                text_pend['bg_color'] = colors[data]
             await query.message.reply_text('✒️ اختر نوع الخط:', reply_markup=font_keyboard())
         else:
             context.user_data['awaiting_background'] = True
@@ -418,15 +484,19 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
 
 async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     pending = context.user_data.get("pending_audio")
-    if not pending or not context.user_data.get("awaiting_background"):
-        await update.message.reply_text("ابعت الملف الصوتي أولاً، وبعدها اختر خلفية من عندك.")
+    text_pend = context.user_data.get('pending')
+    if not context.user_data.get("awaiting_background") or (not pending and not (text_pend and text_pend.get('kind') == 'text')):
+        await update.message.reply_text("ابعت عبارة أو ملفاً صوتياً أولاً، وبعدها اختر خلفية من عندك.")
         return
     background_file_id = update.message.photo[-1].file_id
     context.user_data.pop("pending_audio", None)
     context.user_data.pop("awaiting_background", None)
-    context.user_data['pending'] = {'kind': 'audio', 'file_id': pending['file_id'],
-                                    'duration': pending['duration'],
-                                    'background_file_id': background_file_id}
+    if pending:
+        context.user_data['pending'] = {'kind': 'audio', 'file_id': pending['file_id'],
+                                        'duration': pending['duration'],
+                                        'background_file_id': background_file_id}
+    else:
+        text_pend['background_file_id'] = background_file_id
     await update.message.reply_text('✒️ اختر نوع الخط:', reply_markup=font_keyboard())
 
 
@@ -446,7 +516,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("العبارة طويلة كثيراً. ابعت عبارة أقصر، أقل من 500 حرف.")
         return
     context.user_data['pending'] = {'kind': 'text', 'text': text}
-    await update.message.reply_text('✒️ اختر نوع الخط:', reply_markup=font_keyboard())
+    await update.message.reply_text('🎨 اختر خلفية الفيديو:', reply_markup=bg_keyboard())
 
 
 def main():

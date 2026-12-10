@@ -7,3 +7,5 @@ python-bidi>=0.4
 
 SpeechRecognition>=3.10
 faster-whisper>=1.0
+uharfbuzz>=0.40
+freetype-py>=2.5
