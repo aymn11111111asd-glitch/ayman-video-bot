@@ -619,27 +619,27 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
                 context.user_data.pop('pending_audio', None)
             else:
                 text_pend['bg_color'] = colors[data]
-            await query.message.reply_text('✒️ اختر نوع الخط:', reply_markup=font_keyboard())
+            await query.edit_message_text('✒️ اختر نوع الخط:', reply_markup=font_keyboard())
         elif data == 'bg_video':
             context.user_data['awaiting_background_video'] = True
-            await query.message.reply_text('🎥 ابعت فيديو الخلفية الآن.')
+            await query.edit_message_text('🎥 ابعت فيديو الخلفية الآن.')
         else:
             context.user_data['awaiting_background'] = True
-            await query.message.reply_text('🖼️ ابعت صورة الخلفية الآن.')
+            await query.edit_message_text('🖼️ ابعت صورة الخلفية الآن.')
     elif data.startswith('font_'):
         pend = context.user_data.get('pending')
         if not pend:
             await query.message.reply_text('ابعت عبارة أو ملفاً صوتياً أولاً.')
             return
         pend['font'] = data[5:]
-        await query.message.reply_text('🎨 اختر لون الخط:', reply_markup=color_keyboard())
+        await query.edit_message_text('🎨 اختر لون الخط:', reply_markup=color_keyboard())
     elif data.startswith('color_'):
         pend = context.user_data.get('pending')
         if not pend:
             await query.message.reply_text('ابعت عبارة أو ملفاً صوتياً أولاً.')
             return
         pend['color'] = data[6:]
-        await query.message.reply_text('⚙️ خيارات اختيارية (المدة والمقاس وحفظ الإعدادات)، وبعدها اضغط اصنع الفيديو:',
+        await query.edit_message_text('⚙️ اختر المدة والمقاس من نفس الرسالة، وبعدها اضغط اصنع الفيديو:',
                                        reply_markup=extra_keyboard(pend))
     elif data.startswith(('dur_', 'size_')) or data in ('save_yes', 'sig_toggle', 'go_finish'):
         pend = context.user_data.get('pending')
@@ -670,6 +670,10 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
             except Exception:
                 pass
         else:
+            try:
+                await query.delete_message()
+            except Exception:
+                pass
             await finish_pending(query.message, context)
     elif data.startswith('tpl_'):
         label = TEMPLATES.get(data[4:], (None, None))[1]
