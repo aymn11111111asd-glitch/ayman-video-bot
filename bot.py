@@ -375,8 +375,8 @@ def transcribe_whisper(wav_path: Path):
     global _WHISPER
     from faster_whisper import WhisperModel
     if _WHISPER is None:
-        _WHISPER = WhisperModel("Systran/faster-whisper-base", device="cpu", compute_type="int8",
-                                download_root="/tmp/whisper-models", cpu_threads=4)
+        _WHISPER = WhisperModel("Systran/faster-whisper-small", device="cpu", compute_type="int8",
+                                download_root="/tmp/whisper-models", cpu_threads=2)
     import wave as _wave
     import numpy as _np
     with _wave.open(str(wav_path)) as _wf:
@@ -390,7 +390,7 @@ def transcribe_whisper(wav_path: Path):
         _part = _audio[_off:_off + _chunk]
         if len(_part) < _rate // 2:
             break
-        segs, _info = _WHISPER.transcribe(_part, language="ar", beam_size=8, best_of=8, initial_prompt="نص عربي فصيح، آية قرآنية أو حديث نبوي أو حكمة، بتشكيل صحيح.",
+        segs, _info = _WHISPER.transcribe(_part, language="ar", beam_size=5, best_of=5, initial_prompt="نص عربي فصيح، آية قرآنية أو حديث نبوي أو حكمة، بتشكيل صحيح.",
                                           temperature=[0, 0.2, 0.4],
                                           word_timestamps=True, vad_filter=False,
                                           condition_on_previous_text=False, no_speech_threshold=0.4,
