@@ -559,6 +559,7 @@ def template_keyboard():
 
 async def finish_pending(message, context):
     pend = context.user_data.pop('pending', None)
+    await message.reply_text('⏳ انتظر شوي، عم أصنع الفيديو وقد يطول قليلاً...')
     if not pend:
         await message.reply_text('ابعت عبارة أو ملفاً صوتياً أولاً.')
         return
