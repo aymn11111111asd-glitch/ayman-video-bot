@@ -474,7 +474,8 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("❤️ خلفية حمراء", callback_data="bg_red"),
          InlineKeyboardButton("💚 خلفية خضراء", callback_data="bg_green")],
         [InlineKeyboardButton("💜 خلفية بنفسجية", callback_data="bg_purple"),
-         InlineKeyboardButton("🖼️ خلفية من عندي", callback_data="bg_custom")],
+         InlineKeyboardButton("🖼️ خلفية من عندي", callback_data="bg_custom"),
+         InlineKeyboardButton("🎥 فيديو من عندي", callback_data="bg_video")],
     ])
     await message.reply_text("🎨 اختر خلفية الفيديو:", reply_markup=keyboard)
 
@@ -486,7 +487,8 @@ def bg_keyboard():
         [InlineKeyboardButton("❤️ خلفية حمراء", callback_data="bg_red"),
          InlineKeyboardButton("💚 خلفية خضراء", callback_data="bg_green")],
         [InlineKeyboardButton("💜 خلفية بنفسجية", callback_data="bg_purple"),
-         InlineKeyboardButton("🖼️ خلفية من عندي", callback_data="bg_custom")],
+         InlineKeyboardButton("🖼️ خلفية من عندي", callback_data="bg_custom"),
+         InlineKeyboardButton("🎥 فيديو من عندي", callback_data="bg_video")],
     ])
 
 def font_keyboard():
