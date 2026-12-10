@@ -769,7 +769,7 @@ async def finish_pending(message, context):
                                    duration=pend.get('duration_choice', 20), background_path=bg_path,
                                    font_name=pend.get('font', 'amiri'), color=color,
                                    bg_color=pend.get('bg_color', (0, 0, 0)),
-                                   size=size, signature=signature, label=label, background_video=bg_video_path, bg_anim=pend.get('bg_anim'), pos=pend.get('pos', 'mid'), font_scale=pend.get('font_scale', 1.0), handwriting=pend.get('handwriting', False), transition=pend.get('transition', 'none'))
+                                   size=size, signature=signature, label=label, background_video=bg_video_path, bg_anim=pend.get('bg_anim'), pos=pend.get('pos', 'mid'), font_scale=pend.get('font_scale', 1.0), handwriting=True, transition=pend.get('transition', 'none'))
                 with open(video, 'rb') as f:
                     await message.reply_video(f, caption='🎬 تم ✅')
             except Exception as e:
