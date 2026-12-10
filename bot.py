@@ -257,8 +257,8 @@ def make_video(text: str, work: Path, duration: float = DURATION, background_pat
     fade_out_start = max(fade_in_start, duration - min(1.0, duration * 0.15))
     video_filter = (
         "fps=8,"
-        f"fade=t=in:st={fade_in_start}:d=1,"
-        f"fade=t=out:st={fade_out_start}:d=1,"
+        f"fade=t=in:st={fade_in_start}:d=0.4,"
+        f"fade=t=out:st={fade_out_start}:d=0.4,"
         "format=yuv420p"
     )
     if background_video:
@@ -400,18 +400,19 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
     for i, seg in enumerate(segments):
         start, end, text = seg[0], seg[1], seg[2]
         hl = seg[3] if len(seg) > 3 else -1
-        if start > cursor + 0.05:
+        if i == 0 and start > cursor + 0.05:
             blank = work / f"blank-{i}.png"
             make_image("", blank, background_path, bg_color=bg_color, font_name=font_name, size=size, signature=signature, label=label, transparent=bool(background_video))
             entries.append((blank, start - cursor))
         # الكتابة تطلع مع الصوت: كل كم كلمة تظهر بوقتها تقريباً
         words = text.split()
-        seg_dur = max(0.1, end - start)
+        next_start = segments[i+1][0] if i+1 < len(segments) else end + 0.3
+        seg_dur = max(0.1, next_start - start)
         if words:
             img = work / f"seg-{i}.png"
             color = text_color or (255, 255, 255)
             make_image(text[:500], img, background_path, color, bg_color, font_name,
-                       size=size, signature=signature, label=label, highlight=hl)
+                       size=size, signature=signature, label=label, highlight=hl, transparent=bool(background_video))
             entries.append((img, seg_dur))
         cursor = end
     if cursor < duration - 0.05:
