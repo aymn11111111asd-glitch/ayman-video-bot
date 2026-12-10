@@ -430,6 +430,42 @@ def transcribe_audio_segments(audio_path: Path, work: Path, duration: float):
     try:
         segs = transcribe_whisper(wav_path)
         if segs:
+            # تصحيح النص بخدمة عربية ثانية مع الحفاظ على توقيت الكلمات
+            try:
+                rec = sr.Recognizer()
+                total = max(1.0, float(duration or 1))
+                fixed = []
+                off = 0.0
+                while off < total:
+                    chunk = min(10.0, total - off)
+                    part = [x for x in segs if off <= x[0] < off + chunk]
+                    text = ''
+                    try:
+                        with sr.AudioFile(str(wav_path)) as source:
+                            aud = rec.record(source, offset=off, duration=chunk)
+                        text = rec.recognize_google(aud, language='ar-SA').strip()
+                    except Exception:
+                        text = ''
+                    gw = text.split()
+                    if part and gw and abs(len(gw) - len(part)) <= max(2, len(part) // 2):
+                        # وزّع كلمات النص المصحح على توقيتات الكلمات الأصلية
+                        for i, gw_word in enumerate(gw):
+                            src = part[min(len(part) - 1, int(i * len(part) / len(gw)))]
+                            fixed.append((src[0], src[1], gw_word))
+                    else:
+                        for x in part:
+                            fixed.append((x[0], x[1], x[2].split()[x[3]] if len(x) > 3 and x[3] < len(x[2].split()) else x[2]))
+                    off += chunk
+                if fixed:
+                    out = []
+                    for j in range(0, len(fixed), 4):
+                        g = fixed[j:j + 4]
+                        phrase = ' '.join(x[2] for x in g)
+                        for k, w in enumerate(g):
+                            out.append((w[0], max(w[1], w[0] + 0.15), phrase, k))
+                    return out
+            except Exception as e:
+                logger.warning('text correction failed: %s', e)
             return segs
     except Exception as e:
         logger.warning("whisper failed: %s", e)
