@@ -721,6 +721,23 @@ def record_user(update):
     except Exception as e:
         logger.warning('record user failed: %s', e)
 
+REQUESTS_FILE = USERS_FILE.parent / 'requests.json'
+
+def record_request(update, kind, detail=''):
+    try:
+        u = update.effective_user
+        try:
+            reqs = _json.loads(REQUESTS_FILE.read_text(encoding='utf-8'))
+        except Exception:
+            reqs = []
+        reqs.append({'time': _dt.now(_tz.utc).strftime('%Y-%m-%d %H:%M'),
+                     'name': (u.full_name if u else ''), 'username': (u.username if u else '') or '',
+                     'kind': kind, 'detail': str(detail)[:300]})
+        REQUESTS_FILE.write_text(_json.dumps(reqs[-100:], ensure_ascii=False, indent=2), encoding='utf-8')
+    except Exception as e:
+        logger.warning('record request failed: %s', e)
+
+
 async def admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
     record_user(update)
     uid = str(update.effective_user.id)
@@ -735,6 +752,15 @@ async def admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
     for i, rec in enumerate(sorted(users.values(), key=lambda r: r.get('first_seen', '')), 1):
         uname = '@' + rec['username'] if rec.get('username') else 'بدون معرف'
         lines.append(f"{i}. {rec.get('name','')} ({uname})\n   🆔 {rec.get('id')} | مرات الاستعمال: {rec.get('count',0)}\n   أول مرة: {rec.get('first_seen','')} | آخر مرة: {rec.get('last_seen','')}")
+    try:
+        reqs = _json.loads(REQUESTS_FILE.read_text(encoding='utf-8'))
+    except Exception:
+        reqs = []
+    if reqs:
+        lines.append("\n📨 آخر ما أُرسل للبوت:")
+        for r in reqs[-20:]:
+            who = r.get('name', '') + ((' @' + r['username']) if r.get('username') else '')
+            lines.append(f"• {r.get('time','')} | {who} | {r.get('kind','')}: {r.get('detail','')}")
     text = "\n".join(lines)
     for j in range(0, len(text), 3500):
         await update.message.reply_text(text[j:j + 3500])
@@ -761,6 +787,7 @@ async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if len(text) > 500:
         await update.message.reply_text("العبارة طويلة كثيراً. ابعت عبارة أقصر، أقل من 500 حرف.")
         return
+    record_request(update, 'عبارة', text)
     context.user_data['pending'] = {'kind': 'text', 'text': text, 'label': context.user_data.pop('template_label', None)}
     await update.message.reply_text('🎨 اختر خلفية الفيديو:', reply_markup=bg_keyboard())
 
