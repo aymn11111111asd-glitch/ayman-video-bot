@@ -271,7 +271,7 @@ def gen_anim_bg(work, size, duration, kind):
     return out if r.returncode==0 else None
 
 
-def make_video(text: str, work: Path, duration: float = DURATION, background_path: Path | None = None, font_name='amiri', color=(255,255,255), bg_color=(0,0,0), size=(540,960), signature='y3r_l', label=None, background_video=None, bg_anim=None, pos='mid', font_scale=1.0, handwriting=False, transition='fade') -> Path:
+def make_video(text: str, work: Path, duration: float = DURATION, background_path: Path | None = None, font_name='amiri', color=(255,255,255), bg_color=(0,0,0), size=(540,960), signature='y3r_l', label=None, background_video=None, bg_anim=None, pos='mid', font_scale=1.0, handwriting=False, transition='none') -> Path:
     if bg_anim and not background_video:
         background_video = gen_anim_bg(work, size, duration, bg_anim)
     image_path = work / "frame.png"
@@ -451,7 +451,7 @@ def transcribe_audio_segments(audio_path: Path, work: Path, duration: float):
     return segments
 
 
-def make_video_with_audio(segments, audio_path: Path, work: Path, duration: float, background_path: Path | None = None, bg_color=(0, 0, 0), font_name='amiri', text_color=None, size=(540,960), signature='y3r_l', label=None, background_video=None, bg_anim=None, pos='mid', font_scale=1.0, transition='fade') -> Path:
+def make_video_with_audio(segments, audio_path: Path, work: Path, duration: float, background_path: Path | None = None, bg_color=(0, 0, 0), font_name='amiri', text_color=None, size=(540,960), signature='y3r_l', label=None, background_video=None, bg_anim=None, pos='mid', font_scale=1.0, transition='none') -> Path:
     if bg_anim and not background_video:
         background_video = gen_anim_bg(work, size, duration, bg_anim)
     """فيديو بصوت الملف نفسه، وتظهر كتابة كل جزء مع صوته."""
@@ -549,7 +549,7 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
     return video_path
 
 
-async def process_audio(message, context, file_id: str, duration: float, background_file_id: str | None = None, bg_color=(0, 0, 0), font_name='amiri', text_color=None, size=(540,960), signature='y3r_l', label=None, background_video_file_id=None, bg_anim=None, pos='mid', font_scale=1.0, transition='fade'):
+async def process_audio(message, context, file_id: str, duration: float, background_file_id: str | None = None, bg_color=(0, 0, 0), font_name='amiri', text_color=None, size=(540,960), signature='y3r_l', label=None, background_video_file_id=None, bg_anim=None, pos='mid', font_scale=1.0, transition='none'):
     await message.reply_text("🎙️ أستمع للكلام بدقة وأصمم الفيديو... ⏳")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -677,8 +677,6 @@ def effect_keyboard(pend):
     rows = []
     if pend.get('kind') == 'text':
         rows.append([InlineKeyboardButton('✍️ كتابة حرف حرف', callback_data='eff_hw')])
-    rows.append([InlineKeyboardButton('🎞️ تلاشي', callback_data='eff_fade'),
-                 InlineKeyboardButton('🎞️ انزلاق', callback_data='eff_slide')])
     rows.append([InlineKeyboardButton('⏭️ بدون تأثير', callback_data='eff_none')])
     return InlineKeyboardMarkup(rows)
 
@@ -735,7 +733,7 @@ async def finish_pending(message, context):
                                    duration=pend.get('duration_choice', 20), background_path=bg_path,
                                    font_name=pend.get('font', 'amiri'), color=color,
                                    bg_color=pend.get('bg_color', (0, 0, 0)),
-                                   size=size, signature=signature, label=label, background_video=bg_video_path, bg_anim=pend.get('bg_anim'), pos=pend.get('pos', 'mid'), font_scale=pend.get('font_scale', 1.0), handwriting=pend.get('handwriting', False), transition=pend.get('transition', 'fade'))
+                                   size=size, signature=signature, label=label, background_video=bg_video_path, bg_anim=pend.get('bg_anim'), pos=pend.get('pos', 'mid'), font_scale=pend.get('font_scale', 1.0), handwriting=pend.get('handwriting', False), transition=pend.get('transition', 'none'))
                 with open(video, 'rb') as f:
                     await message.reply_video(f, caption='🎬 تم ✅')
             except Exception as e:
@@ -744,7 +742,7 @@ async def finish_pending(message, context):
     else:
         await process_audio(message, context, pend['file_id'], pend['duration'],
                             pend.get('background_file_id'), pend.get('bg_color', (0, 0, 0)),
-                            pend.get('font', 'amiri'), color, size, signature, label, pend.get('background_video_file_id'), pend.get('bg_anim'), pend.get('pos', 'mid'), pend.get('font_scale', 1.0), pend.get('transition', 'fade'))
+                            pend.get('font', 'amiri'), color, size, signature, label, pend.get('background_video_file_id'), pend.get('bg_anim'), pend.get('pos', 'mid'), pend.get('font_scale', 1.0), pend.get('transition', 'none'))
 
 
 async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -819,7 +817,7 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
             await query.message.reply_text('ابعت عبارة أو ملفاً صوتياً أولاً.'); return
         eff = data[4:]
         pend['handwriting'] = (eff == 'hw')
-        pend['transition'] = eff if eff in ('fade', 'slide') else 'fade'
+        pend['transition'] = 'none'
         await query.edit_message_text('⚙️ اختر المدة والمقاس من نفس الرسالة، وبعدها اضغط اصنع الفيديو:',
                                        reply_markup=extra_keyboard(pend))
     elif data.startswith(('dur_', 'size_', 'pos_', 'fsize_', 'trans_')) or data in ('save_yes', 'sig_toggle', 'go_finish', 'hw_toggle'):
