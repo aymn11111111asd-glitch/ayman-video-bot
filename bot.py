@@ -480,6 +480,7 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await message.reply_text('✒️ اختر نوع الخط:', reply_markup=font_keyboard())
             return
     media = message.audio or message.voice or message.video or message.document
+    record_request(update, 'صوت/فيديو', f"المدة {getattr(media, 'duration', 0) or 0} ثانية")
     if not media:
         return
     duration = float(getattr(media, "duration", 0) or 0)
