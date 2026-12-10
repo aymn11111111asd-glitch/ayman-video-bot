@@ -205,10 +205,6 @@ def make_image(text: str, out_path: Path, background_path: Path | None = None, c
         else:
             draw_line(img, draw, line, x, y, font, color, font_name, font_size)
         y += line_height
-    if label:
-        lf = ImageFont.truetype(str(font_path_for(font_name)), 26)
-        lw = measure_line(draw, label, lf, font_name, 26)
-        draw_line(img, draw, label, int((W - lw) // 2), 46, lf, (232, 201, 150), font_name, 26)
     if signature:
         sf = ImageFont.truetype(str(font_path_for(font_name)), 24)
         sw = measure_line(draw, signature, sf, font_name, 24)
@@ -286,7 +282,7 @@ def transcribe_whisper(wav_path: Path):
         g = words[j:j + 4]
         phrase = " ".join(x[2] for x in g)
         for k, w in enumerate(g):
-            out.append((w[0] + 0.12, max(w[1] + 0.12, w[0] + 0.42), phrase, k))
+            out.append((w[0], max(w[1], w[0] + 0.15), phrase, k))
     return out
 
 
@@ -363,8 +359,8 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
         "-i", str(audio_path),
         "-map", "0:v", "-map", "1:a",
         "-t", str(duration),
-        "-vf", "fps=8,format=yuv420p",
-        "-r", "8",
+        "-vf", "fps=24,format=yuv420p",
+        "-r", "24",
         "-c:v", "libx264", "-preset", "ultrafast", "-threads", "1", "-crf", "23",
         "-c:a", "aac", "-b:a", "128k",
         "-movflags", "+faststart",
@@ -553,20 +549,27 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
             return
         if data.startswith('dur_'):
             pend['duration_choice'] = int(data[4:])
-            await query.message.reply_text(f"⏱️ المدة: {data[4:]} ثانية. اضغط ✅ اصنع الفيديو أو غيّر خياراً آخر.",
-                                           reply_markup=extra_keyboard(pend))
         elif data.startswith('size_'):
             pend['size'] = data[5:]
-            await query.message.reply_text('📐 اخترت المقاس. اضغط ✅ اصنع الفيديو أو غيّر خياراً آخر.',
-                                           reply_markup=extra_keyboard(pend))
         elif data == 'save_yes':
             pend['save'] = True
-            await query.message.reply_text('⭐ رح أحفظ إعداداتك. اضغط ✅ اصنع الفيديو.',
-                                           reply_markup=extra_keyboard(pend))
         elif data == 'sig_toggle':
             pend['signature'] = not pend.get('signature', True)
-            await query.message.reply_text('✍️ التوقيع: ' + ('ظاهر' if pend['signature'] else 'مخفي'),
-                                           reply_markup=extra_keyboard(pend))
+        if data != 'go_finish':
+            chosen = []
+            if pend.get('duration_choice'):
+                chosen.append(f"⏱️ {pend['duration_choice']} ثانية")
+            if pend.get('size'):
+                chosen.append('📐 ' + SIZES[pend['size']][0])
+            if pend.get('save'):
+                chosen.append('⭐ حفظ الإعدادات')
+            chosen.append('✍️ التوقيع: ' + ('ظاهر' if pend.get('signature', True) else 'مخفي'))
+            try:
+                await query.edit_message_text(
+                    '⚙️ اختر المدة والمقاس من نفس الرسالة، وبعدها اضغط اصنع الفيديو:\n' + ' | '.join(chosen),
+                    reply_markup=extra_keyboard(pend))
+            except Exception:
+                pass
         else:
             await finish_pending(query.message, context)
     elif data.startswith('tpl_'):
