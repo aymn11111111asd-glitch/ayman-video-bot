@@ -698,7 +698,7 @@ def report_keyboard():
     return InlineKeyboardMarkup([[InlineKeyboardButton('🚨 إبلاغ عن مشكلة', callback_data='report_problem')]])
 
 def template_keyboard():
-    return InlineKeyboardMarkup([[InlineKeyboardButton('📿 عبارات', callback_data='tpl_menu')]])
+    return InlineKeyboardMarkup([[InlineKeyboardButton('📿 آية / حديث / حكمة / دعاء', callback_data='tpl_menu')]])
 
 def template_list_keyboard():
     return InlineKeyboardMarkup([[InlineKeyboardButton(v[0], callback_data=f'tpl_{k}') for k, v in list(TEMPLATES.items())[:2]],
@@ -877,18 +877,7 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
         record_request(update, 'بلاغ مشكلة', err[:200])
         await query.edit_message_text('🚨 وصل البلاغ، شكراً. سيتم فحص المشكلة وإصلاحها.')
     elif data == 'tpl_menu':
-        await query.edit_message_text('📿 عبارات، اختر:', reply_markup=InlineKeyboardMarkup([
-            [InlineKeyboardButton('🎬 تحويل فيديو إلى نص', callback_data='mode_text')],
-            [InlineKeyboardButton('🖼️ خلفية من عندي', callback_data='mode_bg')],
-            [InlineKeyboardButton('🎥 فيديو من عندي', callback_data='mode_bgvideo')]]))
-    elif data == 'mode_text':
-        await query.edit_message_text('🎬 ابعت الفيديو أو ملف الصوت الآن، وأحوّل كلامه إلى نص.')
-    elif data == 'mode_bg':
-        context.user_data['awaiting_background_first'] = True
-        await query.edit_message_text('🖼️ ابعت صورة الخلفية الآن.')
-    elif data == 'mode_bgvideo':
-        context.user_data['awaiting_bgvideo_first'] = True
-        await query.edit_message_text('🎥 ابعت فيديو الخلفية الآن.')
+        await query.edit_message_text('📿 اختر:', reply_markup=template_list_keyboard())
     elif data in ('voice_yes', 'voice_skip'):
         if data == 'voice_yes':
             context.user_data['awaiting_phrase_audio'] = True
