@@ -550,12 +550,11 @@ def bg_list_keyboard():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("🖼️ خلفية من عندي", callback_data="bg_custom"),
          InlineKeyboardButton("🎥 فيديو من عندي", callback_data="bg_video")],
-        [InlineKeyboardButton("🌫️ دخان متحرك", callback_data="bg_smoke"),
-         InlineKeyboardButton("🌙 نور أزرق", callback_data="bg_blueanim")],
-        [InlineKeyboardButton("💜 نور بنفسجي", callback_data="bg_purpleanim"),
-         InlineKeyboardButton("💚 نور أخضر", callback_data="bg_greenanim")],
-        [InlineKeyboardButton("❤️ نور أحمر", callback_data="bg_redanim"),
-         InlineKeyboardButton("🌟 نور ذهبي", callback_data="bg_goldanim")],
+        [InlineKeyboardButton("⚫ سوداء", callback_data="bg_black"),
+         InlineKeyboardButton("🔵 زرقاء", callback_data="bg_blue")],
+        [InlineKeyboardButton("🔴 حمراء", callback_data="bg_red"),
+         InlineKeyboardButton("🟢 خضراء", callback_data="bg_green")],
+        [InlineKeyboardButton("🟣 بنفسجية", callback_data="bg_purple")],
     ])
 
 def bg_keyboard():
