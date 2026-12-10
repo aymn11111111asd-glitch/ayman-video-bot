@@ -547,12 +547,7 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 def bg_list_keyboard():
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("🖤 خلفية سوداء", callback_data="bg_black"),
-         InlineKeyboardButton("💙 خلفية زرقاء", callback_data="bg_blue")],
-        [InlineKeyboardButton("❤️ خلفية حمراء", callback_data="bg_red"),
-         InlineKeyboardButton("💚 خلفية خضراء", callback_data="bg_green")],
-        [InlineKeyboardButton("💜 خلفية بنفسجية", callback_data="bg_purple"),
-         InlineKeyboardButton("🖼️ خلفية من عندي", callback_data="bg_custom"),
+        [InlineKeyboardButton("🖼️ خلفية من عندي", callback_data="bg_custom"),
          InlineKeyboardButton("🎥 فيديو من عندي", callback_data="bg_video")],
         [InlineKeyboardButton("🌫️ دخان متحرك", callback_data="bg_smoke"),
          InlineKeyboardButton("🌙 نور أزرق متحرك", callback_data="bg_blueanim")],
