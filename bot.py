@@ -586,7 +586,6 @@ def extra_keyboard(pend):
     if pend.get('kind') == 'text':
         rows.append([InlineKeyboardButton(f"⏱️ {d} ثانية", callback_data=f'dur_{d}') for d in (10, 20, 30)])
     rows.append([InlineKeyboardButton(v[0], callback_data=f'size_{k}') for k, v in SIZES.items()])
-    rows.append([InlineKeyboardButton('✍️ التوقيع: ' + ('ظاهر' if pend.get('signature', True) else 'مخفي'), callback_data='sig_toggle')])
     rows.append([InlineKeyboardButton('✅ اصنع الفيديو', callback_data='go_finish')])
     return InlineKeyboardMarkup(rows)
 
@@ -605,7 +604,7 @@ async def finish_pending(message, context):
         return
     color = TEXT_COLORS.get(pend.get('color', 'white'), TEXT_COLORS['white'])[1]
     size = SIZES.get(pend.get('size', 'vert'), SIZES['vert'])[1]
-    signature = 'y3r_l' if pend.get('signature', True) else None
+    signature = 'y3r_l'
     label = pend.get('label')
     if pend.get('save'):
         context.user_data['saved'] = {k: pend.get(k) for k in
