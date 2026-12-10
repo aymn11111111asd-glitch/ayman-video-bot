@@ -791,7 +791,8 @@ async def finish_pending(message, context):
                     await message.reply_video(f, caption='🎬 تم ✅')
             except Exception as e:
                 logger.exception('bot error: %s', e)
-                await message.reply_text('صار خطأ بصنع الفيديو. جرّب عبارة أقصر.')
+                context.user_data['last_error'] = str(e)
+                await message.reply_text('صار خطأ بصنع الفيديو. جرّب عبارة أقصر، أو اضغط إبلاغ عن مشكلة.', reply_markup=report_keyboard())
     else:
         await process_audio(message, context, pend['file_id'], pend['duration'],
                             pend.get('background_file_id'), pend.get('bg_color', (0, 0, 0)),
