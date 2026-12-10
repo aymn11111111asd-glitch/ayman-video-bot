@@ -245,16 +245,16 @@ def make_image(text: str, out_path: Path, background_path: Path | None = None, c
 
 def gen_anim_bg(work, size, duration, kind):
     W,H=size
-    palettes = {'smoke': "c0=0x101010:c1=0x6a6a6a:c2=0x000000:c3=0x8a8a8a",
-                'blue': "c0=0x001030:c1=0x1a5aaa:c2=0x000510:c3=0x2a7acc",
-                'purple': "c0=0x1a0030:c1=0x6a1aaa:c2=0x050010:c3=0x8a2acc",
-                'green': "c0=0x002010:c1=0x1a8a4a:c2=0x000a05:c3=0x2aaa5a",
-                'red': "c0=0x200000:c1=0xaa1a1a:c2=0x0a0000:c3=0xcc2a2a",
-                'gold': "c0=0x201000:c1=0xaa6a1a:c2=0x0a0500:c3=0xcc8a2a", 'mix': "c0=0x101010:c1=0x1a5aaa:c2=0x6a1aaa:c3=0xaa6a1a:c4=0x1a8a4a:c5=0xaa1a1a:c6=0x000000:c7=0x8a8a8a"}
+    palettes = {'smoke': "c0=0x000000:c1=0x2e2e2e:c2=0x050505:c3=0x1a1a1a",
+                'blue': "c0=0x000818:c1=0x0a2a55:c2=0x000000:c3=0x123a6e",
+                'purple': "c0=0x0a0018:c1=0x2a0a45:c2=0x000000:c3=0x3a1255",
+                'green': "c0=0x000f08:c1=0x0a3520:c2=0x000000:c3=0x12452a",
+                'red': "c0=0x120000:c1=0x450a0a:c2=0x000000:c3=0x551212",
+                'gold': "c0=0x120a00:c1=0x45300a:c2=0x000000:c3=0x553a12", 'mix': "c0=0x101010:c1=0x1a5aaa:c2=0x6a1aaa:c3=0xaa6a1a:c4=0x1a8a4a:c5=0xaa1a1a:c6=0x000000:c7=0x8a8a8a"}
     cols = palettes.get(kind, palettes['blue'])
     out=work/"anim_bg.mp4"
-    cmd=[ffmpeg_exe(),"-y","-f","lavfi","-i",f"gradients=s={W}x{H}:{cols}:nb_colors=8:speed=0.05:d={max(1.0,float(duration))}:r=24",
-         "-vf","noise=alls=6:allf=t,vignette","-c:v","libx264","-preset","ultrafast","-crf","28","-pix_fmt","yuv420p","-an",str(out)]
+    cmd=[ffmpeg_exe(),"-y","-f","lavfi","-i",f"gradients=s={W}x{H}:{cols}:nb_colors=8:speed=0.01:d={max(1.0,float(duration))}:r=24",
+         "-vf","gblur=sigma=35,noise=alls=4:allf=t,vignette","-c:v","libx264","-preset","ultrafast","-crf","28","-pix_fmt","yuv420p","-an",str(out)]
     r=subprocess.run(cmd,capture_output=True,text=True,timeout=300)
     return out if r.returncode==0 else None
 
