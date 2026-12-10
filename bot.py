@@ -229,15 +229,15 @@ def make_image(text: str, out_path: Path, background_path: Path | None = None, c
 
 def gen_anim_bg(work, size, duration, kind):
     W,H=size
-    palettes = {'smoke': "c0=0x000000:c1=0x2a2a2a:c2=0x050505:c3=0x3a3a3a",
-                'blue': "c0=0x000510:c1=0x0a2a5a:c2=0x000000:c3=0x144a8a",
-                'purple': "c0=0x0a0015:c1=0x3a0a5a:c2=0x000000:c3=0x5a1a8a",
-                'green': "c0=0x001005:c1=0x0a4a2a:c2=0x000000:c3=0x1a6a3a",
-                'red': "c0=0x100000:c1=0x5a0a0a:c2=0x000000:c3=0x8a1a1a",
-                'gold': "c0=0x100a00:c1=0x5a3a0a:c2=0x000000:c3=0x8a5a14"}
+    palettes = {'smoke': "c0=0x101010:c1=0x6a6a6a:c2=0x000000:c3=0x8a8a8a",
+                'blue': "c0=0x001030:c1=0x1a5aaa:c2=0x000510:c3=0x2a7acc",
+                'purple': "c0=0x1a0030:c1=0x6a1aaa:c2=0x050010:c3=0x8a2acc",
+                'green': "c0=0x002010:c1=0x1a8a4a:c2=0x000a05:c3=0x2aaa5a",
+                'red': "c0=0x200000:c1=0xaa1a1a:c2=0x0a0000:c3=0xcc2a2a",
+                'gold': "c0=0x201000:c1=0xaa6a1a:c2=0x0a0500:c3=0xcc8a2a"}
     cols = palettes.get(kind, palettes['blue'])
     out=work/"anim_bg.mp4"
-    cmd=[ffmpeg_exe(),"-y","-f","lavfi","-i",f"gradients=s={W}x{H}:{cols}:nb_colors=4:speed=0.02:d={max(1.0,float(duration))}:r=24",
+    cmd=[ffmpeg_exe(),"-y","-f","lavfi","-i",f"gradients=s={W}x{H}:{cols}:nb_colors=4:speed=0.05:d={max(1.0,float(duration))}:r=24",
          "-vf","noise=alls=6:allf=t,vignette","-c:v","libx264","-preset","ultrafast","-crf","28","-pix_fmt","yuv420p","-an",str(out)]
     r=subprocess.run(cmd,capture_output=True,text=True,timeout=300)
     return out if r.returncode==0 else None
@@ -265,7 +265,7 @@ def make_video(text: str, work: Path, duration: float = DURATION, background_pat
         cmd = [ffmpeg_exe(), "-y", "-stream_loop", "-1", "-i", str(background_video),
                "-loop", "1", "-i", str(image_path), "-t", str(duration),
                "-filter_complex",
-               f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps=24,eq=brightness=-0.25[bg];"
+               f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps=24,eq=brightness=0[bg];"
                f"[1:v]fps=24,format=rgba,fade=t=in:st={fade_in_start}:d=1:alpha=1,fade=t=out:st={fade_out_start}:d=1:alpha=1[txt];"
                "[bg][txt]overlay=0:0,format=yuv420p[v]",
                "-map", "[v]", "-r", "24", "-c:v", "libx264", "-preset", "ultrafast",
@@ -433,7 +433,7 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
         cmd = [ffmpeg_exe(), "-y", "-f", "concat", "-safe", "0", "-i", str(list_path),
                "-stream_loop", "-1", "-i", str(background_video), "-i", str(audio_path),
                "-filter_complex",
-               f"[1:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps=24,eq=brightness=-0.25[bg];"
+               f"[1:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps=24,eq=brightness=0[bg];"
                "[0:v]fps=24,format=rgba[txt];[bg][txt]overlay=0:0,format=yuv420p[v]",
                "-map", "[v]", "-map", "2:a", "-t", str(duration), "-r", "24",
                "-c:v", "libx264", "-preset", "ultrafast", "-threads", "1", "-crf", "23",
