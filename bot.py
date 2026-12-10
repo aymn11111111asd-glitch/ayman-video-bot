@@ -678,7 +678,7 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
     elif data.startswith('tpl_'):
         label = TEMPLATES.get(data[4:], (None, None))[1]
         context.user_data['template_label'] = label
-        await query.message.reply_text('ابعت العبارة أو الصوت الآن، ورح أضيف عنوان القالب بالفيديو.')
+        await query.edit_message_text('ابعت العبارة أو الصوت الآن.')
     elif data == 'use_saved':
         pend = context.user_data.get('pending')
         saved = context.user_data.get('saved') or {}
