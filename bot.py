@@ -235,10 +235,10 @@ def gen_anim_bg(work, size, duration, kind):
                 'purple': "c0=0x1a0030:c1=0x6a1aaa:c2=0x050010:c3=0x8a2acc",
                 'green': "c0=0x002010:c1=0x1a8a4a:c2=0x000a05:c3=0x2aaa5a",
                 'red': "c0=0x200000:c1=0xaa1a1a:c2=0x0a0000:c3=0xcc2a2a",
-                'gold': "c0=0x201000:c1=0xaa6a1a:c2=0x0a0500:c3=0xcc8a2a"}
+                'gold': "c0=0x201000:c1=0xaa6a1a:c2=0x0a0500:c3=0xcc8a2a", 'mix': "c0=0x101010:c1=0x1a5aaa:c2=0x6a1aaa:c3=0xaa6a1a:c4=0x1a8a4a:c5=0xaa1a1a:c6=0x000000:c7=0x8a8a8a"}
     cols = palettes.get(kind, palettes['blue'])
     out=work/"anim_bg.mp4"
-    cmd=[ffmpeg_exe(),"-y","-f","lavfi","-i",f"gradients=s={W}x{H}:{cols}:nb_colors=4:speed=0.05:d={max(1.0,float(duration))}:r=24",
+    cmd=[ffmpeg_exe(),"-y","-f","lavfi","-i",f"gradients=s={W}x{H}:{cols}:nb_colors=8:speed=0.05:d={max(1.0,float(duration))}:r=24",
          "-vf","noise=alls=6:allf=t,vignette","-c:v","libx264","-preset","ultrafast","-crf","28","-pix_fmt","yuv420p","-an",str(out)]
     r=subprocess.run(cmd,capture_output=True,text=True,timeout=300)
     return out if r.returncode==0 else None
@@ -545,6 +545,7 @@ def bg_list_keyboard():
          InlineKeyboardButton("💚 نور أخضر", callback_data="bg_greenanim")],
         [InlineKeyboardButton("❤️ نور أحمر", callback_data="bg_redanim"),
          InlineKeyboardButton("🌟 نور ذهبي", callback_data="bg_goldanim")],
+        [InlineKeyboardButton("🌈 كل الخلفيات بخلفية واحدة", callback_data="bg_mixanim")],
     ])
 
 def bg_keyboard():
@@ -651,8 +652,8 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
             else:
                 text_pend['bg_color'] = colors[data]
             await query.edit_message_text('✒️ اختر نوع الخط:', reply_markup=font_keyboard())
-        elif data in ('bg_smoke', 'bg_blueanim', 'bg_purpleanim', 'bg_greenanim', 'bg_redanim', 'bg_goldanim'):
-            kind = {'bg_smoke':'smoke','bg_blueanim':'blue','bg_purpleanim':'purple','bg_greenanim':'green','bg_redanim':'red','bg_goldanim':'gold'}[data]
+        elif data in ('bg_smoke', 'bg_blueanim', 'bg_purpleanim', 'bg_greenanim', 'bg_redanim', 'bg_goldanim', 'bg_mixanim'):
+            kind = {'bg_smoke':'smoke','bg_blueanim':'blue','bg_purpleanim':'purple','bg_greenanim':'green','bg_redanim':'red','bg_goldanim':'gold','bg_mixanim':'mix'}[data]
             if pending:
                 context.user_data['pending'] = {'kind': 'audio', 'file_id': pending['file_id'],
                                                 'duration': pending['duration'], 'bg_anim': kind,
