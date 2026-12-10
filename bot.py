@@ -173,7 +173,7 @@ def wrap_text(draw, text, font, max_width, font_name='amiri', font_size=54):
 
 
 
-def make_image(text: str, out_path: Path, background_path: Path | None = None, color=(255, 255, 255), bg_color=(0, 0, 0), font_name='amiri', size=(540, 960), signature='ايمن المعراوي', label=None, highlight=-1, transparent=False):
+def make_image(text: str, out_path: Path, background_path: Path | None = None, color=(255, 255, 255), bg_color=(0, 0, 0), font_name='amiri', size=(540, 960), signature='y3r_l', label=None, highlight=-1, transparent=False):
     W, H = size
     if transparent:
         img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -244,7 +244,7 @@ def gen_anim_bg(work, size, duration, kind):
     return out if r.returncode==0 else None
 
 
-def make_video(text: str, work: Path, duration: float = DURATION, background_path: Path | None = None, font_name='amiri', color=(255,255,255), bg_color=(0,0,0), size=(540,960), signature='ايمن المعراوي', label=None, background_video=None, bg_anim=None) -> Path:
+def make_video(text: str, work: Path, duration: float = DURATION, background_path: Path | None = None, font_name='amiri', color=(255,255,255), bg_color=(0,0,0), size=(540,960), signature='y3r_l', label=None, background_video=None, bg_anim=None) -> Path:
     if bg_anim and not background_video:
         background_video = gen_anim_bg(work, size, duration, bg_anim)
     image_path = work / "frame.png"
@@ -389,7 +389,7 @@ def transcribe_audio_segments(audio_path: Path, work: Path, duration: float):
     return segments
 
 
-def make_video_with_audio(segments, audio_path: Path, work: Path, duration: float, background_path: Path | None = None, bg_color=(0, 0, 0), font_name='amiri', text_color=None, size=(540,960), signature='ايمن المعراوي', label=None, background_video=None, bg_anim=None) -> Path:
+def make_video_with_audio(segments, audio_path: Path, work: Path, duration: float, background_path: Path | None = None, bg_color=(0, 0, 0), font_name='amiri', text_color=None, size=(540,960), signature='y3r_l', label=None, background_video=None, bg_anim=None) -> Path:
     if bg_anim and not background_video:
         background_video = gen_anim_bg(work, size, duration, bg_anim)
     """فيديو بصوت الملف نفسه، وتظهر كتابة كل جزء مع صوته."""
@@ -463,7 +463,7 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
     return video_path
 
 
-async def process_audio(message, context, file_id: str, duration: float, background_file_id: str | None = None, bg_color=(0, 0, 0), font_name='amiri', text_color=None, size=(540,960), signature='ايمن المعراوي', label=None, background_video_file_id=None, bg_anim=None):
+async def process_audio(message, context, file_id: str, duration: float, background_file_id: str | None = None, bg_color=(0, 0, 0), font_name='amiri', text_color=None, size=(540,960), signature='y3r_l', label=None, background_video_file_id=None, bg_anim=None):
     await message.reply_text("🎙️ أستمع للكلام بدقة وأصمم الفيديو... ⏳")
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -527,25 +527,10 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     context.user_data["pending_audio"] = {"file_id": media.file_id, "duration": duration}
     context.user_data.pop("awaiting_background", None)
-    keyboard = InlineKeyboardMarkup([
-        [InlineKeyboardButton("🖤 خلفية سوداء", callback_data="bg_black"),
-         InlineKeyboardButton("💙 خلفية زرقاء", callback_data="bg_blue")],
-        [InlineKeyboardButton("❤️ خلفية حمراء", callback_data="bg_red"),
-         InlineKeyboardButton("💚 خلفية خضراء", callback_data="bg_green")],
-        [InlineKeyboardButton("💜 خلفية بنفسجية", callback_data="bg_purple"),
-         InlineKeyboardButton("🖼️ خلفية من عندي", callback_data="bg_custom"),
-         InlineKeyboardButton("🎥 فيديو من عندي", callback_data="bg_video")],
-        [InlineKeyboardButton("🌫️ دخان متحرك", callback_data="bg_smoke"),
-         InlineKeyboardButton("🌙 نور أزرق متحرك", callback_data="bg_blueanim")],
-        [InlineKeyboardButton("💜 نور بنفسجي", callback_data="bg_purpleanim"),
-         InlineKeyboardButton("💚 نور أخضر", callback_data="bg_greenanim")],
-        [InlineKeyboardButton("❤️ نور أحمر", callback_data="bg_redanim"),
-         InlineKeyboardButton("🌟 نور ذهبي", callback_data="bg_goldanim")],
-    ])
-    await message.reply_text("🎨 اختر خلفية الفيديو:", reply_markup=keyboard)
+    await message.reply_text("🎨 اختر خلفية الفيديو:", reply_markup=bg_keyboard())
 
 
-def bg_keyboard():
+def bg_list_keyboard():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("🖤 خلفية سوداء", callback_data="bg_black"),
          InlineKeyboardButton("💙 خلفية زرقاء", callback_data="bg_blue")],
@@ -561,6 +546,9 @@ def bg_keyboard():
         [InlineKeyboardButton("❤️ نور أحمر", callback_data="bg_redanim"),
          InlineKeyboardButton("🌟 نور ذهبي", callback_data="bg_goldanim")],
     ])
+
+def bg_keyboard():
+    return InlineKeyboardMarkup([[InlineKeyboardButton("🎨 الخلفيات", callback_data="bg_menu")]])
 
 def font_keyboard():
     return InlineKeyboardMarkup([
@@ -604,7 +592,7 @@ async def finish_pending(message, context):
         return
     color = TEXT_COLORS.get(pend.get('color', 'white'), TEXT_COLORS['white'])[1]
     size = SIZES.get(pend.get('size', 'vert'), SIZES['vert'])[1]
-    signature = 'ايمن المعراوي' if pend.get('signature', True) else None
+    signature = 'y3r_l' if pend.get('signature', True) else None
     label = pend.get('label')
     if pend.get('save'):
         context.user_data['saved'] = {k: pend.get(k) for k in
@@ -648,6 +636,9 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
         text_pend = context.user_data.get('pending')
         if not pending and not (text_pend and text_pend.get('kind') == 'text'):
             await query.message.reply_text('ابعت عبارة أو ملفاً صوتياً أولاً.')
+            return
+        if data == 'bg_menu':
+            await query.edit_message_text('🎨 اختر خلفية:', reply_markup=bg_list_keyboard())
             return
         colors = {'bg_black': (0, 0, 0), 'bg_blue': (10, 25, 70), 'bg_red': (70, 8, 12),
                   'bg_green': (8, 50, 30), 'bg_purple': (45, 12, 70)}
