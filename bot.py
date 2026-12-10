@@ -498,8 +498,8 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if duration <= 0:
         await message.reply_text("ما قدرت أعرف مدة الملف الصوتي.")
         return
-    if duration > 600:
-        await message.reply_text("الملف الصوتي طويل كثيراً. ابعت ملفاً مدته 10 دقائق أو أقل.")
+    if duration > 60:
+        await message.reply_text("الملف طويل. ابعت ملفاً مدته دقيقة أو أقل.")
         return
     context.user_data["pending_audio"] = {"file_id": media.file_id, "duration": duration}
     context.user_data.pop("awaiting_background", None)
