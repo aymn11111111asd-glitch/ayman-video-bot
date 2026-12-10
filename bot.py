@@ -753,6 +753,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     record_user(update)
     text = (update.message.text or "").strip()
+    if text.lower() in ('admin', '/admin'):
+        await admin(update, context)
+        return
     if not text:
         return
     if len(text) > 500:
