@@ -130,6 +130,7 @@ def measure_line(draw, text, font, font_name='amiri', font_size=54):
         return draw.textlength(prepare_text(text), font=font)
 
 def draw_line(img, draw, text, x, y, font, color, font_name, font_size):
+    color = tuple(color) if color else (255, 255, 255)
     if features.check("raqm"):
         draw.text((x + 2, y + 2), text, font=font, fill=(0, 0, 0))
         draw.text((x, y), text, font=font, fill=color)
@@ -144,7 +145,7 @@ def draw_line(img, draw, text, x, y, font, color, font_name, font_size):
         for gid, adv, xo, yo in glyphs:
             face.load_glyph(gid, freetype.FT_LOAD_RENDER)
             bmp = face.glyph.bitmap
-            if bmp.width and bmp.rows:
+            if bmp.width and bmp.rows and bmp.buffer:
                 glyph_img = Image.frombytes('L', (bmp.width, bmp.rows), bytes(bmp.buffer))
                 for dx, dy, col in ((2, 2, (0, 0, 0)), (0, 0, color)):
                     layer = Image.new('RGBA' if img.mode == 'RGBA' else 'RGB', glyph_img.size, col + ((255,) if img.mode == 'RGBA' else ()))
