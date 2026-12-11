@@ -140,7 +140,6 @@ def measure_line(draw, text, font, font_name='amiri', font_size=54):
 def draw_line(img, draw, text, x, y, font, color, font_name, font_size):
     color = tuple(color) if color else (255, 255, 255)
     if features.check("raqm"):
-        draw.text((x + 2, y + 2), text, font=font, fill=(0, 0, 0))
         draw.text((x, y), text, font=font, fill=color)
         return
     try:
@@ -156,7 +155,7 @@ def draw_line(img, draw, text, x, y, font, color, font_name, font_size):
             if bmp.width and bmp.rows and bmp.buffer:
                 glyph_img = Image.frombytes('L', (bmp.width, bmp.rows), bytes(bmp.buffer))
                 pass
-                for dx, dy, col in ((2, 2, (0, 0, 0)), (0, 0, color)):
+                for dx, dy, col in ((0, 0, color),):
                     layer = Image.new('RGBA' if img.mode == 'RGBA' else 'RGB', glyph_img.size, col + ((255,) if img.mode == 'RGBA' else ()))
                     img.paste(layer, (int(pen_x + xo + face.glyph.bitmap_left) + dx,
                                       int(baseline - yo - face.glyph.bitmap_top) + dy), glyph_img)
@@ -164,7 +163,6 @@ def draw_line(img, draw, text, x, y, font, color, font_name, font_size):
     except Exception as e:
         logger.warning('hb draw failed: %s', e)
         shown = prepare_text(text)
-        draw.text((x + 2, y + 2), shown, font=font, fill=(0, 0, 0))
         draw.text((x, y), shown, font=font, fill=color)
 
 
