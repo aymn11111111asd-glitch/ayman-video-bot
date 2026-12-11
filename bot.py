@@ -190,7 +190,9 @@ def wrap_text(draw, text, font, max_width, font_name='amiri', font_size=54):
 
 
 def make_image(text: str, out_path: Path, background_path: Path | None = None, color=(255, 255, 255), bg_color=(0, 0, 0), font_name='amiri', size=(540, 960), signature='y3r_l', label=None, highlight=-1, transparent=False, pos='mid', font_scale=1.0):
-    text = text.replace('ﷺ', 'صلى الله عليه وسلم').replace('﴿', '').replace('﴾', '')
+    if font_name not in ('amiri', 'long'):
+        text = text.replace('ﷺ', 'صلى الله عليه وسلم')
+    text = text.replace('﴿', '').replace('﴾', '')
     W, H = size
     if transparent:
         img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
