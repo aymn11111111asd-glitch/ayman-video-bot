@@ -823,7 +823,10 @@ async def finish_pending(message, context):
 
 async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
-    await query.answer()
+    try:
+        await query.answer()
+    except Exception:
+        pass
     data = query.data
     if data.startswith('bg_'):
         pending = context.user_data.get('pending_audio')
