@@ -57,7 +57,7 @@ def font_path_for(name):
 
 TEXT_COLORS = {'white': ('🤍 أبيض', (255,255,255)), 'gold': ('✨ ذهبي', (232,201,150)),
                'red': ('❤️ أحمر', (230,60,60)), 'blue': ('💙 أزرق فاتح', (120,190,255)),
-               'green': ('💚 أخضر فاتح', (130,230,160)), 'pink': ('🌸 وردي', (255,160,200))}
+               'green': ('💚 أخضر فاتح', (130,230,160)), 'pink': ('🌸 وردي', (255,160,200)), 'orange': ('🧡 برتقالي', (255,165,60)), 'purple': ('💜 بنفسجي', (200,150,255)), 'cyan': ('🩵 سماوي', (100,230,230)), 'brown': ('🤎 بني', (180,120,80)), 'yellow': ('💛 أصفر', (255,235,100)), 'black': ('🖤 أسود', (20,20,20))}
 
 
 def probe_duration(path):
@@ -190,6 +190,7 @@ def wrap_text(draw, text, font, max_width, font_name='amiri', font_size=54):
 
 
 def make_image(text: str, out_path: Path, background_path: Path | None = None, color=(255, 255, 255), bg_color=(0, 0, 0), font_name='amiri', size=(540, 960), signature='y3r_l', label=None, highlight=-1, transparent=False, pos='mid', font_scale=1.0):
+    text = text.replace('ﷺ', 'صلى الله عليه وسلم').replace('﴿', '').replace('﴾', '')
     W, H = size
     if transparent:
         img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -231,7 +232,7 @@ def make_image(text: str, out_path: Path, background_path: Path | None = None, c
             pen = (W + total) / 2
             for wi, wd in enumerate(words_all):
                 pen -= widths[wi]
-                c = (255, 60, 60) if wi == highlight else color
+                c = ((100,230,230) if color == (232,201,150) else (255,215,0)) if wi == highlight else color
                 draw_line(img, draw, wd, int(pen), y, font, c, font_name, font_size)
                 pen -= space_w
         else:
@@ -680,7 +681,14 @@ def bg_list_keyboard():
          InlineKeyboardButton("🔵 زرقاء", callback_data="bg_blue")],
         [InlineKeyboardButton("🔴 حمراء", callback_data="bg_red"),
          InlineKeyboardButton("🟢 خضراء", callback_data="bg_green")],
-        [InlineKeyboardButton("🟣 بنفسجية", callback_data="bg_purple")],
+        [InlineKeyboardButton("🟣 بنفسجية", callback_data="bg_purple"),
+         InlineKeyboardButton("🟠 برتقالية", callback_data="bg_orange")],
+        [InlineKeyboardButton("🩷 وردية", callback_data="bg_pink"),
+         InlineKeyboardButton("🟤 بيج", callback_data="bg_beige")],
+        [InlineKeyboardButton("⚪ بيضاء", callback_data="bg_white"),
+         InlineKeyboardButton("🩵 سماوية", callback_data="bg_teal")],
+        [InlineKeyboardButton("🟡 صفراء", callback_data="bg_yellow"),
+         InlineKeyboardButton("⚫ رمادية", callback_data="bg_gray")],
     ])
 
 def bg_keyboard():
@@ -696,6 +704,7 @@ def font_keyboard():
          InlineKeyboardButton(FONT_NAMES['cairo'], callback_data='font_cairo')],
         [InlineKeyboardButton(FONT_NAMES['plex'], callback_data='font_plex'),
          InlineKeyboardButton(FONT_NAMES['scheherazade'], callback_data='font_scheherazade')],
+        [InlineKeyboardButton(FONT_NAMES['long'], callback_data='font_long')],
     ])
 
 def color_keyboard():
@@ -816,7 +825,7 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
             await query.edit_message_text('🎨 اختر خلفية:', reply_markup=bg_list_keyboard())
             return
         colors = {'bg_black': (0, 0, 0), 'bg_blue': (10, 25, 70), 'bg_red': (70, 8, 12),
-                  'bg_green': (8, 50, 30), 'bg_purple': (45, 12, 70)}
+                  'bg_green': (8, 50, 30), 'bg_purple': (45, 12, 70), 'bg_orange': (80, 40, 5), 'bg_pink': (80, 30, 50), 'bg_beige': (216, 205, 198), 'bg_white': (245, 245, 245), 'bg_teal': (5, 60, 65), 'bg_yellow': (90, 75, 10), 'bg_gray': (55, 55, 60)}
         if data in colors:
             if pending:
                 context.user_data['pending'] = {'kind': 'audio', 'file_id': pending['file_id'],
