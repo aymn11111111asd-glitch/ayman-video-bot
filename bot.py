@@ -400,7 +400,7 @@ def transcribe_whisper(wav_path: Path):
         _part = _audio[_off:_off + _chunk]
         if len(_part) < _rate // 2:
             break
-        segs, _info = _WHISPER.transcribe(_part, language="ar", beam_size=5, best_of=5, initial_prompt="نص عربي فصيح، آية قرآنية أو حديث نبوي أو حكمة، بتشكيل صحيح.",
+        segs, _info = _WHISPER.transcribe(_part, language="ar", beam_size=5, best_of=5, initial_prompt="نص عربي فصيح، آية قرآنية أو حديث نبوي أو حكمة، بتشكيل صحيح. اكتب كل كلمة كما تُقال تماماً، وإذا تكررت الكلمة مرتين اكتبها مرتين ولا تحذف التكرار.",
                                           temperature=[0, 0.2, 0.4],
                                           word_timestamps=True, vad_filter=False,
                                           condition_on_previous_text=False, no_speech_threshold=0.4,
