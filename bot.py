@@ -637,6 +637,32 @@ async def process_audio(message, context, file_id: str, duration: float, backgro
 async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
     record_user(update)
     message = update.message
+    if context.user_data.get('awaiting_vid2audio'):
+        media_v = message.video or message.video_note or message.animation or message.document
+        if media_v:
+            context.user_data.pop('awaiting_vid2audio', None)
+            await message.reply_text('🎵 عم أحوّل الفيديو إلى صوت... ⏳')
+            try:
+                import asyncio
+                with tempfile.TemporaryDirectory() as tmp:
+                    work = Path(tmp)
+                    f = await context.bot.get_file(media_v.file_id)
+                    inp = work / 'input-video'
+                    await f.download_to_drive(str(inp))
+                    out = work / 'audio.mp3'
+                    def conv():
+                        return subprocess.run([ffmpeg_exe(), '-y', '-i', str(inp), '-vn', '-c:a', 'libmp3lame', '-b:a', '192k', str(out)], capture_output=True, text=True, timeout=300)
+                    r = await asyncio.to_thread(conv)
+                    if r.returncode == 0 and out.exists():
+                        with open(out, 'rb') as fh:
+                            await message.reply_audio(audio=fh, filename='audio.mp3', caption='🎵 تفضل، هذا صوت الفيديو')
+                    else:
+                        await message.reply_text('صار خطأ بالتحويل. جرّب فيديو آخر.', reply_markup=report_keyboard())
+            except Exception as e:
+                logger.exception('vid2audio failed')
+                context.user_data['last_error'] = str(e)
+                await message.reply_text('صار خطأ بالتحويل. جرّب فيديو آخر.', reply_markup=report_keyboard())
+            return
     if context.user_data.get('awaiting_background_video'):
         media0 = message.video or message.document
         pending0 = context.user_data.get('pending_audio')
@@ -755,7 +781,7 @@ def report_keyboard():
     return InlineKeyboardMarkup([[InlineKeyboardButton('🚨 إبلاغ عن مشكلة', callback_data='report_problem')]])
 
 def template_keyboard():
-    return InlineKeyboardMarkup([[InlineKeyboardButton('📿 آية / حديث / حكمة / دعاء', callback_data='tpl_menu')]])
+    return InlineKeyboardMarkup([[InlineKeyboardButton('📿 آية / حديث / حكمة / دعاء', callback_data='tpl_menu')], [InlineKeyboardButton('🎵 تحويل فيديو إلى صوت', callback_data='vid2audio')]])
 
 def template_list_keyboard():
     return InlineKeyboardMarkup([[InlineKeyboardButton(v[0], callback_data=f'tpl_{k}') for k, v in list(TEMPLATES.items())[:2]],
@@ -953,6 +979,9 @@ async def handle_background_choice(update: Update, context: ContextTypes.DEFAULT
         logger.error('PROBLEM REPORT from %s: %s', update.effective_user.id if update.effective_user else '?', err)
         record_request(update, 'بلاغ مشكلة', err[:200])
         await query.edit_message_text('🚨 وصل البلاغ، شكراً. سيتم فحص المشكلة وإصلاحها.')
+    elif data == 'vid2audio':
+        context.user_data['awaiting_vid2audio'] = True
+        await query.edit_message_text('🎵 ابعت الفيديو الآن وأحوّله لك إلى ملف صوتي.')
     elif data == 'tpl_menu':
         await query.edit_message_text('📿 اختر:', reply_markup=template_list_keyboard())
     elif data in ('voice_yes', 'voice_skip'):
