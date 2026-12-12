@@ -130,6 +130,9 @@ def _hb_shape(text, font_name, font_size):
     return glyphs, sum(g[1] for g in glyphs)
 
 def measure_line(draw, text, font, font_name='amiri', font_size=54):
+    if 'ﷺ' in text and font_name not in ('amiri', 'long'):
+        font_name = 'amiri'
+        font = ImageFont.truetype(str(font_path_for('amiri')), font_size)
     if features.check("raqm"):
         return draw.textlength(text, font=font)
     try:
@@ -139,6 +142,9 @@ def measure_line(draw, text, font, font_name='amiri', font_size=54):
 
 def draw_line(img, draw, text, x, y, font, color, font_name, font_size):
     color = tuple(color) if color else (255, 255, 255)
+    if 'ﷺ' in text and font_name not in ('amiri', 'long'):
+        font_name = 'amiri'
+        font = ImageFont.truetype(str(font_path_for('amiri')), font_size)
     if features.check("raqm"):
         draw.text((x, y), text, font=font, fill=color)
         return
@@ -193,8 +199,9 @@ def wrap_text(draw, text, font, max_width, font_name='amiri', font_size=54):
 
 
 def make_image(text: str, out_path: Path, background_path: Path | None = None, color=(255, 255, 255), bg_color=(0, 0, 0), font_name='amiri', size=(540, 960), signature='y3r_l', label=None, highlight=-1, transparent=False, pos='mid', font_scale=1.0):
-    if font_name not in ('amiri', 'long'):
-        text = text.replace('ﷺ', 'صلى الله عليه وسلم')
+    import re as _re
+    text = _re.sub(r'ص[لّ]+ى\s+الله\s+عليه\s+وسلم', 'ﷺ', text)
+    text = _re.sub(r'صلّى\s+اللّه\s+عليه\s+وسلّم', 'ﷺ', text)
     text = text.replace('﴿', '').replace('﴾', '')
     W, H = size
     if transparent:
