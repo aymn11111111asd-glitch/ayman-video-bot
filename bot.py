@@ -653,7 +653,7 @@ async def handle_audio(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 text_pend0['background_video_file_id'] = media0.file_id
             await message.reply_text('✒️ اختر نوع الخط:', reply_markup=font_keyboard())
             return
-    media = message.audio or message.voice or message.video or message.document
+    media = message.audio or message.voice or message.video or message.video_note or message.animation or message.document
     if context.user_data.get('awaiting_bgvideo_first') and media:
         context.user_data.pop('awaiting_bgvideo_first', None)
         context.user_data['saved_bg_video_file_id'] = media.file_id
@@ -1129,7 +1129,7 @@ def main():
     app.add_handler(CommandHandler("help", start))
     app.add_handler(CommandHandler("admin", admin))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
-    app.add_handler(MessageHandler(filters.AUDIO | filters.VOICE | filters.VIDEO | filters.Document.AUDIO | filters.Document.VIDEO, handle_audio))
+    app.add_handler(MessageHandler(filters.AUDIO | filters.VOICE | filters.VIDEO | filters.VIDEO_NOTE | filters.ANIMATION | filters.Document.ALL, handle_audio))
     app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
     app.add_handler(CallbackQueryHandler(handle_background_choice, pattern="^(bg_|font_|color_|dur_|size_|pos_|fsize_|eff_|save_yes|sig_toggle|go_finish|tpl_|use_saved|voice_|report_problem|mode_)"))
     print("✅ بوت فيديو العبارات يعمل الآن")
