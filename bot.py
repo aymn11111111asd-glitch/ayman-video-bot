@@ -453,7 +453,7 @@ def isolate_voice(audio_path: Path, work: Path) -> Path:
     """تقليل الموسيقى والضجيج وإبراز الصوت البشري."""
     out = work / "voice.wav"
     cmd = [ffmpeg_exe(), "-y", "-i", str(audio_path),
-           "-af", "highpass=f=120,lowpass=f=4500,afftdn=nf=-40,agate=threshold=0.05:ratio=10:attack=2:release=80,dynaudnorm=f=150:g=15",
+           "-af", "highpass=f=120,lowpass=f=3400,lowpass=f=3400,lowpass=f=3400,afftdn=nf=-50:tn=1,agate=threshold=0.08:ratio=20:attack=1:release=60,dynaudnorm=f=150:g=15",
            "-ac", "1", "-ar", "16000", str(out)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     return out if r.returncode == 0 and out.exists() else audio_path
@@ -1241,7 +1241,14 @@ def main():
     app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
     app.add_handler(CallbackQueryHandler(handle_background_choice, pattern="^(bg_|font_|color_|dur_|size_|pos_|fsize_|eff_|save_yes|sig_toggle|go_finish|tpl_|use_saved|voice_|report_problem|mode_|vid2audio)"))
     print("✅ بوت فيديو العبارات يعمل الآن")
-    app.run_polling()
+    import time as _time
+    while True:
+        try:
+            app.run_polling()
+            break
+        except Exception as e:
+            logger.warning("polling failed, retrying: %s", e)
+            _time.sleep(15)
 
 
 if __name__ == "__main__":
