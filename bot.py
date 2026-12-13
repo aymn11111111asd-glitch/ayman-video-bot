@@ -453,7 +453,7 @@ def isolate_voice(audio_path: Path, work: Path) -> Path:
     """تقليل الموسيقى والضجيج وإبراز الصوت البشري."""
     out = work / "voice.wav"
     cmd = [ffmpeg_exe(), "-y", "-i", str(audio_path),
-           "-af", "highpass=f=100,lowpass=f=7000,afftdn=nf=-30,agate=threshold=0.02:ratio=4:attack=5:release=120,dynaudnorm=f=150:g=15",
+           "-af", "highpass=f=120,lowpass=f=4500,afftdn=nf=-40,agate=threshold=0.05:ratio=10:attack=2:release=80,dynaudnorm=f=150:g=15",
            "-ac", "1", "-ar", "16000", str(out)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     return out if r.returncode == 0 and out.exists() else audio_path
