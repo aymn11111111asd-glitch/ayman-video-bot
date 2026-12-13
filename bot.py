@@ -475,17 +475,17 @@ def transcribe_whisper(wav_path: Path):
         _frames = _wf.readframes(_wf.getnframes())
     _audio = _np.frombuffer(_frames, dtype=_np.int16).astype(_np.float32) / 32768.0
     words = []
-    _chunk = int(20 * _rate)
-    _step = int(19 * _rate)
+    _chunk = len(_audio)
+    _step = len(_audio)
     for _off in range(0, max(1, len(_audio)), _step):
         _part = _audio[_off:_off + _chunk]
         if len(_part) < _rate // 2:
             break
-        segs, _info = _WHISPER.transcribe(_part, language="ar", beam_size=5, best_of=5, initial_prompt="نص عربي فصيح، آية قرآنية أو حديث نبوي أو حكمة، بتشكيل صحيح. اكتب كل كلمة كما تُقال تماماً، وإذا تكررت الكلمة مرتين اكتبها مرتين ولا تحذف التكرار.",
+        segs, _info = _WHISPER.transcribe(_part, language="ar", beam_size=8, best_of=8, initial_prompt="نص عربي فصيح، آية قرآنية أو حديث نبوي أو حكمة، بتشكيل صحيح. اكتب كل كلمة كما تُقال تماماً، وإذا تكررت الكلمة مرتين اكتبها مرتين ولا تحذف التكرار.",
                                           temperature=[0, 0.2, 0.4],
                                           word_timestamps=True, vad_filter=False,
-                                          condition_on_previous_text=False, no_speech_threshold=0.4,
-                                          log_prob_threshold=-1.0, compression_ratio_threshold=2.4)
+                                          condition_on_previous_text=True, no_speech_threshold=0.9,
+                                          log_prob_threshold=-2.0, compression_ratio_threshold=3.0)
         _base = _off / _rate
         for seg in segs:
             for w in (seg.words or []):
@@ -494,8 +494,6 @@ def transcribe_whisper(wav_path: Path):
                     continue
                 _st, _en = _base + float(w.start), _base + float(w.end)
                 if words and _st < words[-1][1] - 0.05 and t == words[-1][2]:
-                    continue
-                if _off and _st < _base + 0.5:
                     continue
                 words.append((_st, _en, t))
         if _off + _chunk >= len(_audio):
@@ -538,7 +536,7 @@ def transcribe_audio_segments(audio_path: Path, work: Path, duration: float):
                     except Exception:
                         text = ''
                     gw = text.split()
-                    if part and gw and abs(len(gw) - len(part)) <= max(2, len(part) // 2):
+                    if part and gw and len(part) <= len(gw) <= len(part) + max(2, len(part) // 3):
                         # وزّع كلمات النص المصحح على توقيتات الكلمات الأصلية
                         for i, gw_word in enumerate(gw):
                             src = part[min(len(part) - 1, int(i * len(part) / len(gw)))]
