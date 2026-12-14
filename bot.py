@@ -1241,14 +1241,7 @@ def main():
     app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
     app.add_handler(CallbackQueryHandler(handle_background_choice, pattern="^(bg_|font_|color_|dur_|size_|pos_|fsize_|eff_|save_yes|sig_toggle|go_finish|tpl_|use_saved|voice_|report_problem|mode_|vid2audio)"))
     print("✅ بوت فيديو العبارات يعمل الآن")
-    import time as _time
-    while True:
-        try:
-            app.run_polling()
-            break
-        except Exception as e:
-            logger.warning("polling failed, retrying: %s", e)
-            _time.sleep(15)
+    app.run_polling()
 
 
 if __name__ == "__main__":
