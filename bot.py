@@ -401,7 +401,7 @@ def make_video(text: str, work: Path, duration: float = DURATION, background_pat
         else:
             slide = ",crop=iw:ih:0:'if(lt(t,0.8),(0.8-t)*60,0)'" if transition == 'slide' else ""
             cmd = [ffmpeg_exe(), "-y", "-f", "concat", "-safe", "0", "-i", str(list_path),
-                   "-t", str(duration), "-vf", f"fps=24,fade=t=out:st={fade_out_start}:d=0.4,format=yuv420p",
+                   "-t", str(duration), "-vf", "fps=24,format=yuv420p",
                    "-r", "24", "-c:v", "libx264", "-preset", "ultrafast", "-threads", "1",
                    "-crf", "23", "-an", "-movflags", "+faststart", str(video_path)]
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
@@ -410,8 +410,6 @@ def make_video(text: str, work: Path, duration: float = DURATION, background_pat
         return video_path
     video_filter = (
         "fps=8,"
-        f"fade=t=in:st={fade_in_start}:d=0.4,"
-        f"fade=t=out:st={fade_out_start}:d=0.4,"
         + ("crop=iw:ih:0:'if(lt(t,1.6),(1.6-t)*70,0)'," if transition == 'slide' else "") + "format=yuv420p"
     )
     if background_video:
@@ -420,7 +418,7 @@ def make_video(text: str, work: Path, duration: float = DURATION, background_pat
                "-loop", "1", "-i", str(image_path), "-t", str(duration),
                "-filter_complex",
                f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps=24,eq=brightness=0[bg];"
-               f"[1:v]fps=24,format=rgba,fade=t=in:st={fade_in_start}:d=1:alpha=1,fade=t=out:st={fade_out_start}:d=1:alpha=1[txt];"
+               "[1:v]fps=24,format=rgba[txt];"
                "[bg][txt]overlay=0:0,format=yuv420p[v]",
                "-map", "[v]", "-r", "24", "-c:v", "libx264", "-preset", "ultrafast",
                "-threads", "1", "-crf", "23", "-an", "-movflags", "+faststart", str(video_path)]
@@ -587,7 +585,7 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
     for i, seg in enumerate(segments):
         start, end, text = seg[0], seg[1], seg[2]
         hl = seg[3] if len(seg) > 3 else -1
-        if i == 0 and start > cursor + 0.05:
+        if False:
             blank = work / f"blank-{i}.png"
             make_image("", blank, background_path, bg_color=bg_color, font_name=font_name, size=size, signature=signature, label=label, transparent=bool(background_video), pos=pos, font_scale=font_scale)
             entries.append((blank, start - cursor))
@@ -602,7 +600,7 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
                        size=size, signature=signature, label=label, highlight=hl, transparent=bool(background_video), pos=pos, font_scale=font_scale)
             entries.append((img, seg_dur))
         cursor = end
-    if cursor < duration - 0.05:
+    if False:
         blank = work / "blank-end.png"
         make_image("", blank, background_path, bg_color=bg_color, font_name=font_name, size=size, signature=signature, label=label, transparent=bool(background_video), pos=pos, font_scale=font_scale)
         entries.append((blank, duration - cursor))
@@ -631,7 +629,7 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
         if result.returncode != 0:
             raise RuntimeError(result.stderr[-1000:])
         return video_path
-    if not background_video and 1 < len(entries) <= 40:
+    if False:
         # انتقالات بين الجمل: تلاشي أو انزلاق
         trans = 'slideup' if transition == 'slide' else 'fade'
         inputs = []
@@ -1239,6 +1237,15 @@ def main():
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
     app.add_handler(MessageHandler(filters.AUDIO | filters.VOICE | filters.VIDEO | filters.VIDEO_NOTE | filters.ANIMATION | filters.Document.ALL, handle_audio))
     app.add_handler(MessageHandler(filters.PHOTO, handle_photo))
+    async def _err(update, context):
+        logger.exception('bot error', exc_info=context.error)
+        try:
+            if update and update.effective_message:
+                context.user_data['last_error'] = str(context.error)
+                await update.effective_message.reply_text('صار خطأ. اضغط إبلاغ عن مشكلة.', reply_markup=report_keyboard())
+        except Exception:
+            pass
+    app.add_error_handler(_err)
     app.add_handler(CallbackQueryHandler(handle_background_choice, pattern="^(bg_|font_|color_|dur_|size_|pos_|fsize_|eff_|save_yes|sig_toggle|go_finish|tpl_|use_saved|voice_|report_problem|mode_|vid2audio)"))
     print("✅ بوت فيديو العبارات يعمل الآن")
     app.run_polling()
