@@ -395,7 +395,7 @@ def make_video(text: str, work: Path, duration: float = DURATION, background_pat
                    "-f", "concat", "-safe", "0", "-i", str(list_path), "-t", str(duration),
                    "-filter_complex",
                    f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps=24[bg];"
-                   "[1:v]fps=24,format=rgba[txt];[bg][txt]overlay=0:0,format=yuv420p[v]",
+                   "[1:v]fps=24,format=rgba,fade=t=in:st=1:d=0.1:alpha=1[txt];[bg][txt]overlay=0:0,format=yuv420p[v]",
                    "-map", "[v]", "-r", "24", "-c:v", "libx264", "-preset", "ultrafast",
                    "-threads", "1", "-crf", "23", "-an", "-movflags", "+faststart", str(video_path)]
         else:
@@ -409,7 +409,7 @@ def make_video(text: str, work: Path, duration: float = DURATION, background_pat
             raise RuntimeError(result.stderr[-1000:])
         return video_path
     video_filter = (
-        "fps=8,"
+        "fps=24,fade=t=in:st=1:d=0.1,"
         + ("crop=iw:ih:0:'if(lt(t,1.6),(1.6-t)*70,0)'," if transition == 'slide' else "") + "format=yuv420p"
     )
     if background_video:
@@ -418,7 +418,7 @@ def make_video(text: str, work: Path, duration: float = DURATION, background_pat
                "-loop", "1", "-i", str(image_path), "-t", str(duration),
                "-filter_complex",
                f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps=24,eq=brightness=0[bg];"
-               "[1:v]fps=24,format=rgba[txt];"
+               "[1:v]fps=24,format=rgba,fade=t=in:st=1:d=0.1:alpha=1[txt];"
                "[bg][txt]overlay=0:0,format=yuv420p[v]",
                "-map", "[v]", "-r", "24", "-c:v", "libx264", "-preset", "ultrafast",
                "-threads", "1", "-crf", "23", "-an", "-movflags", "+faststart", str(video_path)]
@@ -582,6 +582,9 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
     # صور متتابعة: خلفية فارغة قبل أول كلام، ثم نص كل جزء بوقته
     entries = []
     cursor = 0.0
+    blank0 = work / "blank-start.png"
+    make_image("", blank0, background_path, bg_color=bg_color, font_name=font_name, size=size, signature=signature, label=label, transparent=bool(background_video), pos=pos, font_scale=font_scale)
+    entries.append((blank0, 1.0))
     for i, seg in enumerate(segments):
         start, end, text = seg[0], seg[1], seg[2]
         hl = seg[3] if len(seg) > 3 else -1
@@ -598,7 +601,7 @@ def make_video_with_audio(segments, audio_path: Path, work: Path, duration: floa
             color = text_color or (255, 255, 255)
             make_image(text[:500], img, background_path, color, bg_color, font_name,
                        size=size, signature=signature, label=label, highlight=hl, transparent=bool(background_video), pos=pos, font_scale=font_scale)
-            entries.append((img, seg_dur))
+            entries.append((img, max(0.1, seg_dur - 1.0) if i == 0 else seg_dur))
         cursor = end
     if False:
         blank = work / "blank-end.png"
